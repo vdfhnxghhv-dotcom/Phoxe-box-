@@ -14,17 +14,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+        # Note: this repo has large QEMU ROM submodules (e.g. roms/edk2, roms/u-boot),
+        # but Android/hakuX builds here do not reference them; avoid recursive checkout.
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Avoid sdkmanager "tools" package (obsolete/unavailable on some runners).
+          packages: ''
 
       - name: Install Android SDK components
         run: |
