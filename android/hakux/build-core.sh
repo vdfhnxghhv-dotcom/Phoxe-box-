@@ -74,7 +74,9 @@ fetch root/subprojects/nv2a_vsh_cpu https://github.com/xemu-project/nv2a_vsh_cpu
 # shallow (vixl's full history alone is hundreds of MB) and retried, since a
 # dropped connection on a big fetch is common; its submodules but the test
 # binaries, which are large and not built here.
-fex_url=https://github.com/shadow/FEX.git
+# NOTE: this is the pinned hakuX FEX fork, a build dependency that lives under
+# its own GitHub account; it is not app branding and must keep its real owner.
+fex_url=https://github.com/izzy2lost/FEX.git
 fex_rev=5a1e724ba0ea97f1e549e6ac0842e9507529101f
 retry() {
   local i
