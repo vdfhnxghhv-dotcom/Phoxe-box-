@@ -9,7 +9,11 @@
 #include "hw/xbox/hle/hle_pure.h"
 
 #define HLE_ARENA_FULL    0xFFFFFFFFu
-#define HLE_ARENA_MAX_BLK 1024
+/* Live upload blocks before the arena reports full. Push-buffer titles upload
+ * many small vertex/constant batches per frame; 1024 blocks could fill with
+ * bytes to spare, so the decoder stalled on a full arena while the GPU was
+ * idle. 4096 is ~96 KiB of descriptors, vendor-neutral. */
+#define HLE_ARENA_MAX_BLK 4096
 
 typedef struct HleArenaBlk {
     uint32_t start, end;        /* end < start when the block wrapped */
