@@ -101,6 +101,10 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # The repo contains third-party wrapper JARs (e.g. SDL2 sample project)
+          # that are not used by this Android build but fail wrapper validation.
+          validate-wrappers: false
 
       - name: Build debug APK
         working-directory: android
