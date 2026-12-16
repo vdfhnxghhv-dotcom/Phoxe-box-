@@ -32,14 +32,56 @@ jobs:
           packages: ''
 
       - name: Install Android SDK components
+        shell: bash
         run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0" \
-            "ndk;30.0.16248370" \
-            "cmake;3.22.1"
+          set -euxo pipefail
+
+          # Accept licenses (sdkmanager may return non-zero when there is nothing to accept).
+          set +o pipefail
           yes | sdkmanager --licenses >/dev/null || true
+          set -o pipefail
+
+          # Project config (android/app/build.gradle.kts): compileSdk/targetSdk 37,
+          # buildToolsVersion 37.0.0, ndkVersion 30.0.16248370, CMake 3.22.1.
+          # Install required packages. Keep build-tools/NDK/CMake hard requirements;
+          # treat the preview platform package as best-effort because its sdkmanager
+          # package id may be unavailable on some runners (while Gradle/AGP can
+          # resolve/download supported platform components when needed).
+          sdkmanager --install "platform-tools" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
+
+          install_platform_pkg() {
+            local pkg="$1"
+            if sdkmanager --install "$pkg"; then
+              return 0
+            fi
+            echo "Warning: failed to install $pkg"
+            return 1
+          }
+
+          PLATFORM_INSTALLED=0
+          if install_platform_pkg "platforms;android-37"; then
+            PLATFORM_INSTALLED=1
+          else
+            # Query available package IDs and pick an exact android-37 platform match if present.
+            PLATFORM_CANDIDATE="$(sdkmanager --list 2>/dev/null | tr -d '\r' | awk -F'|' '/^[[:space:]]*platforms;android-37([[:space:]]|$|\.)/{gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}' || true)"
+            if [ -n "${PLATFORM_CANDIDATE:-}" ] && [ "$PLATFORM_CANDIDATE" != "platforms;android-37" ]; then
+              if install_platform_pkg "$PLATFORM_CANDIDATE"; then
+                PLATFORM_INSTALLED=1
+              fi
+            fi
+          fi
+
+          if [ "$PLATFORM_INSTALLED" -ne 1 ]; then
+            echo "Warning: no installable platforms;android-37 package found via sdkmanager."
+            echo "Continuing; AGP/Gradle may download the required platform if available."
+          fi
+
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          set -o pipefail
+
+          echo "Installed SDK packages:"
+          sdkmanager --list_installed || true
 
       - name: Install native build dependencies
         run: |
