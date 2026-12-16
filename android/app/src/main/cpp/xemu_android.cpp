@@ -120,7 +120,7 @@ static std::atomic_bool g_return_to_library_on_exit{false};
 
 namespace {
 constexpr const char* kLogTag = "xemu-android";
-constexpr const char* kPrefsName = "x1box_prefs";
+constexpr const char* kPrefsName = "x1nexus_prefs";
 
 static JNIEnv* GetEnv();
 static jobject GetActivity(JNIEnv* env);
@@ -948,7 +948,7 @@ static SetupFiles SyncSetupFiles() {
   }
   LogInfoFmt("SyncSetupFiles: base path %s", basePath);
 
-  std::string base = std::string(basePath) + "/x1box";
+  std::string base = std::string(basePath) + "/x1nexus";
   EnsureDirExists(base);
   out.eeprom = base + "/eeprom.bin";
   out.inline_aio_flag_path = base + "/inline_aio_required.flag";
@@ -1497,7 +1497,7 @@ extern "C" int xemu_android_main(int argc, char** argv) {
   /* Load translation block cache hints for pre-warming */
   if (storage_load) {
     char dir_path[PATH_MAX];
-    snprintf(dir_path, sizeof(dir_path), "%s/x1box", storage_load);
+    snprintf(dir_path, sizeof(dir_path), "%s/x1nexus", storage_load);
     mkdir(dir_path, 0755);
 
     char cache_path[PATH_MAX];
@@ -1854,7 +1854,7 @@ extern "C" bool xemu_android_lightgun_get(float *x, float *y, bool *down)
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeSetLightGun(JNIEnv *, jobject,
+Java_com_shadow_x1nexus_MainActivity_nativeSetLightGun(JNIEnv *, jobject,
                                                         jfloat x, jfloat y,
                                                         jboolean down)
 {
@@ -1890,7 +1890,7 @@ extern "C" bool xemu_android_remap_get(int *out)
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeSetControllerRemap(JNIEnv *env, jobject,
+Java_com_shadow_x1nexus_MainActivity_nativeSetControllerRemap(JNIEnv *env, jobject,
                                                                jintArray table)
 {
   if (!table || env->GetArrayLength(table) != XEMU_ANDROID_REMAP_SLOTS) {
@@ -1906,14 +1906,14 @@ Java_com_izzy2lost_x1box_MainActivity_nativeSetControllerRemap(JNIEnv *env, jobj
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeGetFps(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeGetFps(JNIEnv *, jobject)
 {
     return static_cast<jint>(g_nv2a_stats.increment_fps);
 }
 
 // Next System Link event for the UI as (event << 32) | arg, or 0 when none.
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativePollLanEvent(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativePollLanEvent(JNIEnv *, jobject)
 {
     xemu_lan::Event event;
     int arg = 0;
@@ -1922,7 +1922,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativePollLanEvent(JNIEnv *, jobject)
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeGetFramePacing(JNIEnv *env, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeGetFramePacing(JNIEnv *env, jobject)
 {
     char buf[256];
     nv2a_profile_get_pacing_str(buf, sizeof(buf));
@@ -1930,7 +1930,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeGetFramePacing(JNIEnv *env, jobject)
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeGetShaderStats(JNIEnv *env, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeGetShaderStats(JNIEnv *env, jobject)
 {
     char buf[256];
     nv2a_profile_get_shader_stats_str(buf, sizeof(buf));
@@ -1938,7 +1938,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeGetShaderStats(JNIEnv *env, jobject)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeCaptureFrame(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeCaptureFrame(JNIEnv *, jobject)
 {
 #ifdef CONFIG_RENDERDOC
     if (nv2a_dbg_renderdoc_available()) {
@@ -1950,7 +1950,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeCaptureFrame(JNIEnv *, jobject)
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeDumpDiagFrames(JNIEnv *, jobject, jint numFrames)
+Java_com_shadow_x1nexus_MainActivity_nativeDumpDiagFrames(JNIEnv *, jobject, jint numFrames)
 {
     nv2a_dbg_trigger_diag_frames((int)numFrames);
 }
@@ -1958,177 +1958,177 @@ Java_com_izzy2lost_x1box_MainActivity_nativeDumpDiagFrames(JNIEnv *, jobject, ji
 extern "C" char g_vulkan_driver_info[256];
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeGetDriverInfo(JNIEnv *env, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeGetDriverInfo(JNIEnv *env, jobject)
 {
     return env->NewStringUTF(g_vulkan_driver_info);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetFpSafe(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetFpSafe(JNIEnv *, jobject)
 {
     return xemu_get_fp_safe() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetFpSafe(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetFpSafe(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_fp_safe(enable == JNI_TRUE);
     const char *storage = SDL_GetAndroidInternalStoragePath();
     if (storage) {
         char path[PATH_MAX];
-        snprintf(path, sizeof(path), "%s/x1box/tb_cache.bin", storage);
+        snprintf(path, sizeof(path), "%s/x1nexus/tb_cache.bin", storage);
         remove(path);
     }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetFastFences(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetFastFences(JNIEnv *, jobject)
 {
     return xemu_get_fast_fences() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetFastFences(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetFastFences(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_fast_fences(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetDrawReorder(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetDrawReorder(JNIEnv *, jobject)
 {
     return xemu_get_draw_reorder() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetDrawReorder(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetDrawReorder(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_draw_reorder(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetDrawMerge(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetDrawMerge(JNIEnv *, jobject)
 {
     return xemu_get_draw_merge() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetDrawMerge(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetDrawMerge(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_draw_merge(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetBindlessTextures(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetBindlessTextures(JNIEnv *, jobject)
 {
     return xemu_get_bindless_textures() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetBindlessTextures(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetBindlessTextures(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_bindless_textures(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetAsyncCompile(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetAsyncCompile(JNIEnv *, jobject)
 {
     return xemu_get_async_compile() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetAsyncCompile(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetAsyncCompile(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_async_compile(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetFrameSkip(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetFrameSkip(JNIEnv *, jobject)
 {
     return xemu_get_frame_skip() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetFrameSkip(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetFrameSkip(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_frame_skip(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetSubmitFrames(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetSubmitFrames(JNIEnv *, jobject)
 {
     return static_cast<jint>(xemu_get_submit_frames());
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetSubmitFrames(JNIEnv *, jobject, jint count)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetSubmitFrames(JNIEnv *, jobject, jint count)
 {
     xemu_set_submit_frames(static_cast<int>(count));
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetTier1Threshold(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetTier1Threshold(JNIEnv *, jobject)
 {
     return static_cast<jint>(xemu_get_tier1_threshold());
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetTier1Threshold(JNIEnv *, jobject, jint value)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetTier1Threshold(JNIEnv *, jobject, jint value)
 {
     xemu_set_tier1_threshold(static_cast<int>(value));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeGetFpJit(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_SettingsActivity_nativeGetFpJit(JNIEnv *, jobject)
 {
     return xemu_get_fp_jit() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_SettingsActivity_nativeSetFpJit(JNIEnv *, jobject, jboolean enable)
+Java_com_shadow_x1nexus_SettingsActivity_nativeSetFpJit(JNIEnv *, jobject, jboolean enable)
 {
     xemu_set_fp_jit(enable == JNI_TRUE);
     const char *storage = SDL_GetAndroidInternalStoragePath();
     if (storage) {
         char path[PATH_MAX];
-        snprintf(path, sizeof(path), "%s/x1box/tb_cache.bin", storage);
+        snprintf(path, sizeof(path), "%s/x1nexus/tb_cache.bin", storage);
         remove(path);
     }
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativePauseEmulation(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativePauseEmulation(JNIEnv *, jobject)
 {
     xemu_android_pause_emulation();
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeResumeEmulation(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeResumeEmulation(JNIEnv *, jobject)
 {
     xemu_android_resume_emulation();
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeSetReturnToLibraryOnExit(
+Java_com_shadow_x1nexus_MainActivity_nativeSetReturnToLibraryOnExit(
     JNIEnv *, jobject, jboolean enable)
 {
     g_return_to_library_on_exit.store(enable == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeExitEmulation(JNIEnv *, jobject)
+Java_com_shadow_x1nexus_MainActivity_nativeExitEmulation(JNIEnv *, jobject)
 {
     xemu_android_request_exit();
 }
 
 #ifdef CONFIG_VULKAN
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_GpuDriverHelper_nativeSupportsCustomDriverLoading(JNIEnv *, jclass)
+Java_com_shadow_x1nexus_GpuDriverHelper_nativeSupportsCustomDriverLoading(JNIEnv *, jclass)
 {
     return access("/dev/kgsl-3d0", F_OK) == 0 ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_GpuDriverHelper_nativeInitializeDriver(
+Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
     JNIEnv *env, jclass,
     jstring hookLibDir, jstring customDriverDir,
     jstring customDriverName)

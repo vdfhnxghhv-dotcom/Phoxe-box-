@@ -140,7 +140,7 @@ int hle_vk_memtype(uint32_t bits, VkMemoryPropertyFlags want,
 }
 
 /*
- * x1box: a device without Vulkan 1.3's dynamic rendering, synchronization2
+ * x1nexus: a device without Vulkan 1.3's dynamic rendering, synchronization2
  * and timeline semaphores, or without extended / vertex-input dynamic state
  * (the Adreno 610's 1.1 driver): the features the back end needs from their
  * Vulkan 1.1 extensions, and the compat layer (vk/compat.h) for the rest.
@@ -202,7 +202,7 @@ static int init_compat(HleVk *v, HleCaps *c, const VkExtensionProperties *ext, u
     need(c, v->qfam != UINT32_MAX, "graphics+compute queue");
     c->wide_lines = q.features.wideLines;
     need(c, q.features.largePoints, "largePoints");
-    /* x1box: dualSrcBlend is enabled when present, never required: no blend factor or
+    /* x1nexus: dualSrcBlend is enabled when present, never required: no blend factor or
      * shader uses a second source (the Mali-G57's r40 driver has none) */
     need(c, q.features.depthClamp, "depthClamp");
     c->bc = q.features.textureCompressionBC;   /* else DXT decoded on the CPU */
@@ -324,7 +324,7 @@ static int init_compat(HleVk *v, HleCaps *c, const VkExtensionProperties *ext, u
             v->props.deviceName, VK_API_VERSION_MAJOR(v->props.apiVersion),
             VK_API_VERSION_MINOR(v->props.apiVersion), VK_API_VERSION_PATCH(v->props.apiVersion),
             v->props.driverVersion, c->fmt4444, c->sscaled, c->host_query_reset, c->swapchain);
-    g_hle_dxt_cpu = !c->bc;            /* x1box: DXT on the CPU (pb/pbres.c) */
+    g_hle_dxt_cpu = !c->bc;            /* x1nexus: DXT on the CPU (pb/pbres.c) */
     if (g_hle_dxt_cpu) {
         hle_log("hakuX-hle-back", "vk: no BC textures on \"%s\": DXT decoded on the CPU",
                 v->props.deviceName);
@@ -475,7 +475,7 @@ int hle_vk_init(void)
     vkGetPhysicalDeviceFeatures2(v->phys, &q);
 
     /* Short of the 1.3 back end's dynamic rendering, synchronization2,
-     * timeline semaphores or dynamic states: the compat layer (x1box).
+     * timeline semaphores or dynamic states: the compat layer (x1nexus).
      * HAKUX_HLE_COMPAT=1 (debug.hakux.env) takes it on any device, for tests. */
     const char *force_compat = getenv("HAKUX_HLE_COMPAT");
     if (v->props.apiVersion < VK_API_VERSION_1_3 || !q13.dynamicRendering || !q13.synchronization2 ||
@@ -491,10 +491,10 @@ int hle_vk_init(void)
     need(c, v->qfam != UINT32_MAX, "graphics+compute queue");
     c->wide_lines = q.features.wideLines;
     need(c, q.features.largePoints, "largePoints");
-    /* x1box: dualSrcBlend is enabled when present, never required: no blend factor or
+    /* x1nexus: dualSrcBlend is enabled when present, never required: no blend factor or
      * shader uses a second source (the Mali-G57's r40 driver has none) */
     need(c, q.features.depthClamp, "depthClamp");
-    c->bc = q.features.textureCompressionBC;   /* x1box: else DXT decoded on the CPU */
+    c->bc = q.features.textureCompressionBC;   /* x1nexus: else DXT decoded on the CPU */
     need(c, q12.timelineSemaphore, "timelineSemaphore");
     need(c, q12.bufferDeviceAddress, "bufferDeviceAddress");
     need(c, q12.runtimeDescriptorArray, "runtimeDescriptorArray");
@@ -656,7 +656,7 @@ int hle_vk_init(void)
             VK_API_VERSION_PATCH(v->props.apiVersion), v->props.driverVersion,
             c->gpl, c->eds3, c->descriptor_buffer, c->maint5, c->sscaled,
             c->local_read, c->fbfetch, c->cache_control, c->swapchain);
-    g_hle_dxt_cpu = !c->bc;            /* x1box: DXT on the CPU (pb/pbres.c) */
+    g_hle_dxt_cpu = !c->bc;            /* x1nexus: DXT on the CPU (pb/pbres.c) */
     if (g_hle_dxt_cpu) {
         hle_log("hakuX-hle-back", "vk: no BC textures on \"%s\": DXT decoded on the CPU",
                 v->props.deviceName);

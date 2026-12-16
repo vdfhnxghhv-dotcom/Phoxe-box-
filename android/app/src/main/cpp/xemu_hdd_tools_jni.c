@@ -878,7 +878,7 @@ cleanup:
 }
 
 JNIEXPORT jlongArray JNICALL
-Java_com_izzy2lost_x1box_XboxHddFormatter_00024NativeBridge_nativeInspectHdd(
+Java_com_shadow_x1nexus_XboxHddFormatter_00024NativeBridge_nativeInspectHdd(
         JNIEnv *env, jobject obj, jstring jpath)
 {
     const char *path;
@@ -930,7 +930,7 @@ Java_com_izzy2lost_x1box_XboxHddFormatter_00024NativeBridge_nativeInspectHdd(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxHddFormatter_00024NativeBridge_nativeInitializeHdd(
+Java_com_shadow_x1nexus_XboxHddFormatter_00024NativeBridge_nativeInitializeHdd(
         JNIEnv *env, jobject obj, jstring jpath, jint layout_ordinal)
 {
     const char *path;
@@ -983,7 +983,7 @@ Java_com_izzy2lost_x1box_XboxHddFormatter_00024NativeBridge_nativeInitializeHdd(
 }
 
 JNIEXPORT jint JNICALL
-Java_com_izzy2lost_x1box_XboxInsigniaHelper_00024NativeBridge_nativeInspectDashboardFlags(
+Java_com_shadow_x1nexus_XboxInsigniaHelper_00024NativeBridge_nativeInspectDashboardFlags(
         JNIEnv *env, jobject obj, jstring jhdd_path)
 {
     const char *hdd_path;
@@ -1024,7 +1024,7 @@ Java_com_izzy2lost_x1box_XboxInsigniaHelper_00024NativeBridge_nativeInspectDashb
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxInsigniaHelper_00024NativeBridge_nativeApplyConfigSectorDns(
+Java_com_shadow_x1nexus_XboxInsigniaHelper_00024NativeBridge_nativeApplyConfigSectorDns(
         JNIEnv *env,
         jobject obj,
         jstring jhdd_path,
@@ -1079,7 +1079,7 @@ Java_com_izzy2lost_x1box_XboxInsigniaHelper_00024NativeBridge_nativeApplyConfigS
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxDashboardImporter_00024NativeBridge_nativeImportDashboard(
+Java_com_shadow_x1nexus_XboxDashboardImporter_00024NativeBridge_nativeImportDashboard(
         JNIEnv *env, jobject obj, jstring jhdd_path, jstring jsource_root, jstring jbackup_root)
 {
     const char *hdd_path;
@@ -1267,7 +1267,7 @@ static void android_xbox_save_list_entry(const XemuFatxEntryInfo *info, void *op
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeOpen(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeOpen(
         JNIEnv *env, jobject obj, jstring jhdd_path, jboolean writable)
 {
     g_autofree char *hdd_path = NULL;
@@ -1310,7 +1310,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeOpen(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeClose(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeClose(
         JNIEnv *env, jobject obj, jlong handle)
 {
     AndroidXboxSaveHandle *save = (AndroidXboxSaveHandle *)(intptr_t)handle;
@@ -1340,7 +1340,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeClose(
 }
 
 JNIEXPORT jlongArray JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeSpace(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeSpace(
         JNIEnv *env, jobject obj, jlong handle)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);
@@ -1375,7 +1375,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeSpace(
 }
 
 JNIEXPORT jobjectArray JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeList(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeList(
         JNIEnv *env, jobject obj, jlong handle, jstring jpath, jboolean dir_sizes)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);
@@ -1428,7 +1428,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeList(
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeReadFile(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeReadFile(
         JNIEnv *env, jobject obj, jlong handle, jstring jpath)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);
@@ -1461,7 +1461,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeReadFile(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeExport(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeExport(
         JNIEnv *env, jobject obj, jlong handle, jstring jfatx_path, jstring jhost_path)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);
@@ -1486,7 +1486,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeExport(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeImport(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeImport(
         JNIEnv *env, jobject obj, jlong handle, jstring jhost_dir, jstring jfatx_dir)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);
@@ -1516,7 +1516,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeImport(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeRemove(
+Java_com_shadow_x1nexus_XboxSaveManager_00024NativeBridge_nativeRemove(
         JNIEnv *env, jobject obj, jlong handle, jstring jpath)
 {
     AndroidXboxSaveHandle *save = android_xbox_save_handle(env, handle);

@@ -124,7 +124,7 @@ static void publish_pad(unsigned player)
     nc_pad_set(player, &s);
 }
 
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetOverlayPad(
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetOverlayPad(
     JNIEnv *env, jclass cls, jint buttons, jint analog_mask, jfloat lx, jfloat ly, jfloat rx, jfloat ry,
     jfloat lt, jfloat rt)
 {
@@ -150,7 +150,7 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
 /* A touch on no on-screen control, as a Chihiro's light gun: aimed where it
  * is, the trigger held while it's down; off the picture is off the screen
  * (the gun games' reload). x and y are the window's, 0..1. */
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetGun(
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetGun(
     JNIEnv *env, jclass cls, jfloat x, jfloat y, jboolean down)
 {
     if (!nc_chihiro_enabled()) {
@@ -161,7 +161,7 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
     nc_chihiro_gun(fx, fy, on, down);
 }
 
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetPad(
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetPad(
     JNIEnv *env, jclass cls, jint player, jint buttons, jlong analog, jint lx, jint ly, jint rx, jint ry)
 {
     if (player < 0 || player >= 4) {
@@ -190,7 +190,7 @@ void nc_audio_set_paused(bool on);
 /* NativeCoreActivity: the emulation pauses while the activity is paused (the
  * device suspends, another app in front) or its menu is open, and resumes
  * where it stopped, its sound output with it. */
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetPaused(JNIEnv *env,
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetPaused(JNIEnv *env,
                                                                                          jclass cls, jboolean on)
 {
     nc_kernel_set_paused(&g_core.kernel, on != JNI_FALSE);
@@ -199,14 +199,14 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
 
 /* Which players have a controller plugged in now (bit n: player n + 1): the
  * app's controllers coming and going (ohci.c nc_dev_ohci_set_pads). */
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetPads(JNIEnv *env, jclass cls,
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetPads(JNIEnv *env, jclass cls,
                                                                                        jint mask)
 {
     nc_dev_ohci_set_pads((unsigned)mask & 0xF);
 }
 
 /* Fast-forward: the game's time at speed times real time, 1 normal (nc_speed_request). */
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetSpeed(JNIEnv *env,
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetSpeed(JNIEnv *env,
                                                                                         jclass cls, jint speed)
 {
     nc_speed_request(speed < 1 ? 1u : (unsigned)speed);
@@ -215,7 +215,7 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
 /* Savestates (native/state): the running game saved to path, on the
  * caller's thread (not the UI's: a frame and the write). Null: saved; else
  * why not. */
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSaveState(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSaveState(JNIEnv *env,
                                                                                          jclass cls, jstring jpath)
 {
     if (SDL_GetAtomicInt(&g_core_state) != 1) {
@@ -230,7 +230,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
 /* debug: a new value of debug.hakux.state ("save:<slot>", "load:<slot>")
  * for the activity to act on as its menu would (scripted savestate runs);
  * the value found at the first call, "none" and "" do nothing. Null: none. */
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeTakeStateRequest(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeTakeStateRequest(JNIEnv *env,
                                                                                                 jclass cls)
 {
     static char last[PROP_VALUE_MAX];
@@ -254,7 +254,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
 bool hle_pb_active(void);
 
 /* Savestates work for the running game: push-buffer mode only. */
-EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeStatesAvailable(JNIEnv *env,
+EXPORT JNIEXPORT jboolean JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeStatesAvailable(JNIEnv *env,
                                                                                                 jclass cls)
 {
     return SDL_GetAtomicInt(&g_core_state) == 1 && hle_pb_active();
@@ -263,7 +263,7 @@ EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivi
 /* Whether this core can load the state at path into the running game:
  * null, or why not (another game, another disc, a section this core can't
  * read: the state's own core named). */
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeStateCheck(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeStateCheck(JNIEnv *env,
                                                                                           jclass cls, jstring jpath)
 {
     const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
@@ -274,7 +274,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
 
 /* A cheat of the run's manifest (its index there) turned on or off: from the
  * next vblank (native/core/cheats.h). */
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeSetCheat(JNIEnv *env, jclass cls,
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeSetCheat(JNIEnv *env, jclass cls,
                                                                                         jint index, jboolean on)
 {
     nc_cheat_set(index, on);
@@ -283,7 +283,7 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
 /* A cheat added while the game runs (the in-game menu's), or only checked
  * (dry): its index (0 when dry) and null, or -1 and why. Returned as
  * "index" or "!why". */
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeAddCheat(
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeAddCheat(
     JNIEnv *env, jclass cls, jstring jname, jstring jcode, jboolean on, jboolean once, jboolean dry)
 {
     const char *name = (*env)->GetStringUTFChars(env, jname, NULL);
@@ -303,7 +303,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
 
 /* The Magic Patches (.JMP) the run's manifest named, whether each fits the
  * disc (native/core/mods.h): "id TAB 1|0 TAB why" lines, empty before boot. */
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeJmpStatus(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeJmpStatus(JNIEnv *env,
                                                                                             jclass cls)
 {
     char *t = strdup(nc_mods_jmp_status());
@@ -321,7 +321,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
 }
 
 /* The rumble the title last sent to that player: left << 16 | right. */
-EXPORT JNIEXPORT jint JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetRumble(JNIEnv *env,
+EXPORT JNIEXPORT jint JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetRumble(JNIEnv *env,
                                                                                          jclass cls, jint player)
 {
     uint16_t l = 0, r = 0;
@@ -377,7 +377,7 @@ static void install_fault_handler(void)
 }
 
 /* A title frame has been on screen: the relaunch's held frame can go (NativeCoreActivity). */
-EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetFrameShown(JNIEnv *env,
+EXPORT JNIEXPORT jboolean JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetFrameShown(JNIEnv *env,
                                                                                                 jclass cls)
 {
     return nc_present_shown() ? JNI_TRUE : JNI_FALSE;
@@ -385,7 +385,7 @@ EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivi
 
 /* The FPS overlay (NativeCoreActivity): the title's frame rate and pacing,
  * and 1 when it renders by push-buffer decoding (else 0: D3D's hooks). */
-EXPORT JNIEXPORT jfloatArray JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetFrameStats(JNIEnv *env,
+EXPORT JNIEXPORT jfloatArray JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetFrameStats(JNIEnv *env,
                                                                                                     jclass cls)
 {
     float v[4];
@@ -402,7 +402,7 @@ EXPORT JNIEXPORT jfloatArray JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreAct
  * what the HLE GPU needs), or null. */
 const char *nc_hle_fatal(void);
 
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetFatal(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetFatal(JNIEnv *env,
                                                                                          jclass cls)
 {
     const char *why = nc_hle_fatal();
@@ -414,7 +414,7 @@ EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivit
  * the game ran, 0 none (native/hle/hle_native.h NC_FATAL_*). */
 int nc_hle_fatal_kind(void);
 
-EXPORT JNIEXPORT jint JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetFatalKind(JNIEnv *env,
+EXPORT JNIEXPORT jint JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetFatalKind(JNIEnv *env,
                                                                                           jclass cls)
 {
     return nc_hle_fatal_kind();
@@ -425,7 +425,7 @@ EXPORT JNIEXPORT jint JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
  * last stutter; "" with nothing to show. */
 bool hle_hitch_overlay(char *buf, size_t n);
 
-EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetHleHitches(JNIEnv *env,
+EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetHleHitches(JNIEnv *env,
                                                                                               jclass cls)
 {
     char buf[512] = "";
@@ -492,7 +492,7 @@ static bool above_window(void)
     return g_kgsl_prio > 0 && g_kgsl_prio < 8;
 }
 
-EXPORT JNIEXPORT jint JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGpuBusyMs(JNIEnv *env, jclass cls)
+EXPORT JNIEXPORT jint JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGpuBusyMs(JNIEnv *env, jclass cls)
 {
     if (!above_window()) {
         return 0;
@@ -501,7 +501,7 @@ EXPORT JNIEXPORT jint JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
     return (jint)(ms > INT32_MAX ? INT32_MAX : ms);
 }
 
-EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGpuGap(JNIEnv *env, jclass cls)
+EXPORT JNIEXPORT void JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGpuGap(JNIEnv *env, jclass cls)
 {
     if (above_window()) {
         hle_tl_gap();
@@ -510,7 +510,7 @@ EXPORT JNIEXPORT void JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_n
 
 /* The start screen's "Building shaders n / N" line: the pipeline prebuild's
  * progress, {built, to build} ({0, 0} when none runs). */
-EXPORT JNIEXPORT jintArray JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetShaderBuild(JNIEnv *env,
+EXPORT JNIEXPORT jintArray JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetShaderBuild(JNIEnv *env,
                                                                                                 jclass cls)
 {
     uint32_t done, total;
@@ -525,7 +525,7 @@ EXPORT JNIEXPORT jintArray JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActiv
 
 /* NativeCoreActivity: the core stopped for a quick reboot into another XBE
  * (XLaunchNewImage); the activity starts it again with "relaunch". */
-EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetRelaunch(JNIEnv *env,
+EXPORT JNIEXPORT jboolean JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetRelaunch(JNIEnv *env,
                                                                                             jclass cls)
 {
     return SDL_GetAtomicInt(&g_core_state) == -1 && g_core.kernel.relaunch;
@@ -533,7 +533,7 @@ EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivi
 
 /* NativeCoreActivity: the core stopped as the title left (to the dashboard, a
  * reboot, a shutdown); the activity closes the game. */
-EXPORT JNIEXPORT jboolean JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeGetQuit(JNIEnv *env,
+EXPORT JNIEXPORT jboolean JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeGetQuit(JNIEnv *env,
                                                                                         jclass cls)
 {
     return SDL_GetAtomicInt(&g_core_state) == -1 && g_core.kernel.quit;

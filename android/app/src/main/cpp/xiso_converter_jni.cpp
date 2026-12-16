@@ -44,7 +44,7 @@ static void xiso_progress_bridge(int current, int total, void *user_data) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_XisoConverterNative_nativeConvertIsoToXiso(
+Java_com_shadow_x1nexus_XisoConverterNative_nativeConvertIsoToXiso(
     JNIEnv *env,
     jclass,
     jstring input_path,
@@ -86,7 +86,7 @@ Java_com_izzy2lost_x1box_XisoConverterNative_nativeConvertIsoToXiso(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_XisoConverterNative_nativeConvertIsoToXisoWithProgress(
+Java_com_shadow_x1nexus_XisoConverterNative_nativeConvertIsoToXisoWithProgress(
     JNIEnv *env,
     jclass,
     jstring input_path,

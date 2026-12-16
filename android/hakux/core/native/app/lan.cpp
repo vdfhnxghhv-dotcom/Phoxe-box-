@@ -27,7 +27,7 @@ std::string Str(JNIEnv* env, jstring s) {
 /* The relay started (mode "host" or "join", the host's address to join, this
  * device's and the game's names for the Find list): "<bind>,<remote>" for the
  * core, or null (off, or it couldn't start: an event says why). */
-extern "C" EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativeStartLan(
+extern "C" EXPORT JNIEXPORT jstring JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativeStartLan(
     JNIEnv* env, jclass, jstring mode, jstring host, jstring name, jstring game) {
   xemu_lan::Config cfg;
   cfg.mode = xemu_lan::ParseMode(Str(env, mode));
@@ -41,7 +41,7 @@ extern "C" EXPORT JNIEXPORT jstring JNICALL Java_com_izzy2lost_x1box_hakux_Hakux
 
 /* The relay's next event for the UI as (event << 32) | arg, 0 when none
  * (SystemLink.eventMessage). */
-extern "C" EXPORT JNIEXPORT jlong JNICALL Java_com_izzy2lost_x1box_hakux_HakuxCoreActivity_nativePollLanEvent(
+extern "C" EXPORT JNIEXPORT jlong JNICALL Java_com_shadow_x1nexus_hakux_HakuxCoreActivity_nativePollLanEvent(
     JNIEnv*, jclass) {
   xemu_lan::Event event;
   int arg = 0;

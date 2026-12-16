@@ -250,14 +250,14 @@ class Relay {
       // Unique per emulator for the engine; the device and a random tag.
       char tag[8];
       snprintf(tag, sizeof(tag), "%06x", unsigned(arc4random() & 0xFFFFFF));
-      kai_name_ = "x1box";
+      kai_name_ = "x1nexus";
       for (char c : cfg_.name) {
         if (isalnum(static_cast<unsigned char>(c))) kai_name_ += c;
       }
       kai_name_ += tag;
       kai_started_ = NowMs();
       LAN_INFO("XLink Kai: engine %s, as %s", AddrStr(host_addr_).c_str(), kai_name_.c_str());
-      KaiSend("connect;" + kai_name_ + ";x1box;");
+      KaiSend("connect;" + kai_name_ + ";x1nexus;");
     } else {
       if (!Resolve(cfg_.host_addr, cfg_.port, &host_addr_)) {
         LAN_WARN("cannot resolve host address \"%s\"", cfg_.host_addr.c_str());
@@ -610,7 +610,7 @@ class Relay {
   void Tick(int64_t now) {
     if (cfg_.mode == Mode::Kai) {
       if (!connected_) {
-        KaiSend("connect;" + kai_name_ + ";x1box;");
+        KaiSend("connect;" + kai_name_ + ";x1nexus;");
         if (!kai_warned_ && now - kai_started_ > kKaiNoEngineMs) {
           kai_warned_ = true;
           LAN_WARN("XLink Kai: no answer from the engine at %s", AddrStr(host_addr_).c_str());

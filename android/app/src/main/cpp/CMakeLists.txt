@@ -213,7 +213,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nv2a_vsh_cpu)
 
-# --- libchdr (MAME CHD disc images: x1box_chd.c) ---
+# --- libchdr (MAME CHD disc images: x1nexus_chd.c) ---
 # The same revision as android/hakux/build-core.sh: both cores read CHDs.
 set(LIBCHDR_GIT_REV "47d794151b2b64f6aba60304e6480f4f5a2bc24b")
 set(WITH_SYSTEM_ZLIB ON CACHE BOOL "" FORCE)
@@ -1300,7 +1300,7 @@ add_dependencies(slirp_static glib_ep)
 
 # --- x1net: the hakuX core's internet (slirp behind its Ethernet controller) ---
 add_library(x1net SHARED
-  x1box_nat.c
+  x1nexus_nat.c
   libintl_stub.c
 )
 target_include_directories(x1net PRIVATE
@@ -1328,7 +1328,7 @@ add_library(xemu SHARED
   # the "chd" block driver: CHD disc images in the DVD drive. Here, not in
   # xemu_core: the linker drops an archive's block drivers nothing calls.
   block_chd.c
-  x1box_chd.c
+  x1nexus_chd.c
 )
 
 target_compile_definitions(xemu PRIVATE ANDROID __ANDROID__ XBOX CONFIG_SDL CONFIG_OPENGL
@@ -1374,8 +1374,8 @@ find_library(zlib-lib z)
 
 # The game library's reads of CHD images (ChdNative.kt)
 add_library(x1chd SHARED
-  x1box_chd.c
-  x1box_chd_jni.c
+  x1nexus_chd.c
+  x1nexus_chd_jni.c
 )
 target_link_libraries(x1chd PRIVATE chdr-static)
 target_link_options(x1chd PRIVATE "-Wl,--exclude-libs,ALL")

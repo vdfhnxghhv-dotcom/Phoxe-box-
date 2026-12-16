@@ -13,7 +13,7 @@ uint32_t hle_draw_arena_alloc(uint32_t len, uint8_t **ptr);
 /* The same, 16 bytes aligned instead of 256 (a draw's indices). */
 uint32_t hle_draw_arena_alloc16(uint32_t len, uint8_t **ptr);
 
-/* x1box: the GPU samples no BC formats (Mali): DXT textures are decoded to
+/* x1nexus: the GPU samples no BC formats (Mali): DXT textures are decoded to
  * A8R8G8B8 on their way into the arena, as DXT volumes always are. Set by
  * the back end (vk/vkdev.c) before the first texture. */
 extern bool g_hle_dxt_cpu;

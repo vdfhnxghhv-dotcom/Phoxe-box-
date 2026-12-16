@@ -11,8 +11,8 @@
 #
 # Environment:
 #   ANDROID_NDK_HOME  the NDK (default: the app's ndkVersion under ~/Android/Sdk)
-#   X1BOX_FEX_DIR     a FEX checkout to build instead of the pinned fork (a
-#                     working copy of x1box-haku, while changing FEX itself)
+#   X1NEXUS_FEX_DIR     a FEX checkout to build instead of the pinned fork (a
+#                     working copy of x1nexus-haku, while changing FEX itself)
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -66,15 +66,15 @@ kgsl_patch=$here/patches/adrenotools-kgsl-context-priority.patch
 if ! git -C "$deps/adrenotools" apply --reverse --check "$kgsl_patch" 2>/dev/null; then
   git -C "$deps/adrenotools" apply "$kgsl_patch"
 fi
-# CHD disc images (x1box_chd.c), the revision libxemu's CMakeLists.txt pins
+# CHD disc images (x1nexus_chd.c), the revision libxemu's CMakeLists.txt pins
 fetch libchdr https://github.com/rtissera/libchdr.git 47d794151b2b64f6aba60304e6480f4f5a2bc24b
 fetch root/subprojects/nv2a_vsh_cpu https://github.com/xemu-project/nv2a_vsh_cpu.git 1115255708c10c4841b65dcd2223262e7a316598
 
-# FEX: our fork with the system-mode API (branch x1box-haku), pinned. Fetched
+# FEX: our fork with the system-mode API (branch x1nexus-haku), pinned. Fetched
 # shallow (vixl's full history alone is hundreds of MB) and retried, since a
 # dropped connection on a big fetch is common; its submodules but the test
 # binaries, which are large and not built here.
-fex_url=https://github.com/izzy2lost/FEX.git
+fex_url=https://github.com/shadow/FEX.git
 fex_rev=5a1e724ba0ea97f1e549e6ac0842e9507529101f
 retry() {
   local i
@@ -85,8 +85,8 @@ retry() {
   done
   return 1
 }
-if [ -n "${X1BOX_FEX_DIR:-}" ]; then
-  fex=$X1BOX_FEX_DIR
+if [ -n "${X1NEXUS_FEX_DIR:-}" ]; then
+  fex=$X1NEXUS_FEX_DIR
 else
   fex=$deps/FEX
   if [ ! -d "$fex/.git" ]; then

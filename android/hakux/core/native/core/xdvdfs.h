@@ -25,7 +25,7 @@ typedef struct NcDiscChd NcDiscChd;
 
 typedef struct NcDisc {
     int fd;
-    NcDiscChd *chd;        /* a CHD image: what it holds is the disc (x1box_chd.h) */
+    NcDiscChd *chd;        /* a CHD image: what it holds is the disc (x1nexus_chd.h) */
     uint64_t part_off;     /* byte offset of the game partition in the image */
     uint32_t root_sector;
     uint32_t root_size;

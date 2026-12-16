@@ -94,7 +94,7 @@ To run a Chihiro game:
    its own boot code with a different RC4 key.
 4. **Pick the game.** Either select a `.bin` netboot image in the game library
    -- on first launch its FATX contents are unpacked to
-   `Android/data/<pkg>/files/x1box/chihiro/<name>/` and reused thereafter --
+   `Android/data/<pkg>/files/x1nexus/chihiro/<name>/` and reused thereafter --
    or point **Use Chihiro game folder** at an already-extracted game.
 
    The emulator consumes a *directory*, not an image: it scans it to build the

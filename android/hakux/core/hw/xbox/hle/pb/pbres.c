@@ -347,7 +347,7 @@ static bool tex_define(uint32_t id, const uint32_t h5[5], const HleResDesc *dp,
      * into the arena; a volume's levels are depth slices (3D swizzle, or DXT
      * blocks in groups of four slices), depth halving per level */
     bool vol = d.kind == HLE_RK_VOLUME, dxtv = vol && (fi->flags & HLE_FI_DXT);
-    bool dxtc = !vol && (fi->flags & HLE_FI_DXT) && g_hle_dxt_cpu;   /* x1box: no BC on the GPU */
+    bool dxtc = !vol && (fi->flags & HLE_FI_DXT) && g_hle_dxt_cpu;   /* x1nexus: no BC on the GPU */
     bool r8c = !p8 && !dxtv && !dxtc && hle_quirk(HLE_QUIRK_NO_R8) && r8_expandable(d.fmt);
     const HleFmtInfo *ofi = p8 || dxtv || dxtc || r8c ? hle_fmt_info(HLE_XFMT_A8R8G8B8) : fi;
     uint32_t faces = d.kind == HLE_RK_CUBE ? 6 : 1, levels = MAX(ri.levels, 1u), total = 0;

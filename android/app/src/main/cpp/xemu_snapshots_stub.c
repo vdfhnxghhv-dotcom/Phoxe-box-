@@ -81,7 +81,7 @@ static char *get_snapshot_preview_dir(void)
         return NULL;
     }
 
-    dir = g_strdup_printf("%s/x1box/snapshots", base);
+    dir = g_strdup_printf("%s/x1nexus/snapshots", base);
     if (g_mkdir_with_parents(dir, 0700) != 0) {
         SNAP_LOGW("failed to create snapshot preview dir: %s", dir);
         g_free(dir);
@@ -346,7 +346,7 @@ static char *get_chihiro_state_path(const char *vm_name)
     if (!base || !base[0]) {
         return NULL;
     }
-    dir = g_strdup_printf("%s/x1box/states", base);
+    dir = g_strdup_printf("%s/x1nexus/states", base);
     if (g_mkdir_with_parents(dir, 0700) != 0) {
         SNAP_LOGW("failed to create state dir: %s", dir);
         g_free(dir);
@@ -744,7 +744,7 @@ static jboolean dispatch_snapshot(JNIEnv *env, jstring jname, SnapOpType type)
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeSaveSnapshot(
+Java_com_shadow_x1nexus_MainActivity_nativeSaveSnapshot(
         JNIEnv *env, jobject obj, jstring name)
 {
     (void)obj;
@@ -752,7 +752,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeSaveSnapshot(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeLoadSnapshot(
+Java_com_shadow_x1nexus_MainActivity_nativeLoadSnapshot(
         JNIEnv *env, jobject obj, jstring name)
 {
     (void)obj;
@@ -761,7 +761,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeLoadSnapshot(
 
 /* Why the last save or load failed, or null after one that worked. */
 JNIEXPORT jstring JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeLastSnapshotError(
+Java_com_shadow_x1nexus_MainActivity_nativeLastSnapshotError(
         JNIEnv *env, jobject obj)
 {
     (void)obj;
@@ -776,7 +776,7 @@ Java_com_izzy2lost_x1box_MainActivity_nativeLastSnapshotError(
 }
 
 JNIEXPORT void JNICALL
-Java_com_izzy2lost_x1box_MainActivity_nativeRebootSystem(
+Java_com_shadow_x1nexus_MainActivity_nativeRebootSystem(
         JNIEnv *env, jobject obj)
 {
     (void)env;

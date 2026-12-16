@@ -48,10 +48,10 @@ val vulkanValidationJniLibs =
 /*
  * The second, QEMU-free core (hakuX: FEX + an HLE Xbox kernel + an HLE GPU),
  * built by android/hakux/build-core.sh into build/hakux-jniLibs. It needs the
- * FEX fork with the system-mode API (X1BOX_FEX_DIR, or ../../FEX next to the
- * repository). -Px1box.hakux=false leaves it out.
+ * FEX fork with the system-mode API (X1NEXUS_FEX_DIR, or ../../FEX next to the
+ * repository). -Px1nexus.hakux=false leaves it out.
  */
-val hakuxCoreEnabled = (findProperty("x1box.hakux") as String?)?.toBoolean() ?: true
+val hakuxCoreEnabled = (findProperty("x1nexus.hakux") as String?)?.toBoolean() ?: true
 val hakuxJniLibs = layout.buildDirectory.dir("hakux-jniLibs").get().asFile
 val buildHakuxCore by tasks.registering(Exec::class) {
   description = "Builds libhakuxcore.so (android/hakux)"
@@ -65,8 +65,8 @@ val buildHakuxCore by tasks.registering(Exec::class) {
   inputs.file(file("src/main/cpp/xemu_lan.cpp"))
   inputs.file(file("src/main/cpp/xemu_lan.h"))
   /* CHD disc images, read by the core too (hakux/core/native/CMakeLists.txt) */
-  inputs.file(file("src/main/cpp/x1box_chd.c"))
-  inputs.file(file("src/main/cpp/x1box_chd.h"))
+  inputs.file(file("src/main/cpp/x1nexus_chd.c"))
+  inputs.file(file("src/main/cpp/x1nexus_chd.h"))
   outputs.file(File(hakuxJniLibs, "arm64-v8a/libhakuxcore.so"))
 }
 
@@ -98,7 +98,7 @@ val syncHakuxMods by tasks.registering(SyncHakuxModsTask::class) {
 }
 
 android {
-  namespace = "com.izzy2lost.x1box"
+  namespace = "com.shadow.x1nexus"
   compileSdk {
     version = release(37) { minorApiLevel = 2 }
   }
@@ -106,7 +106,7 @@ android {
   ndkVersion = "30.0.16248370"
 
   defaultConfig {
-    applicationId = "com.izzy2lost.x1box"
+    applicationId = "com.shadow.x1nexus"
     /*
      * 29 (Android 10), not lower: below that the NDK toolchain falls back to
      * *emulated* TLS, which put __emutls_get_address in the hot path of every

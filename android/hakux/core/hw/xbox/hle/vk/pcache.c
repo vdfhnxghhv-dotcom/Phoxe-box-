@@ -206,7 +206,7 @@ static uint32_t *spv_read(HleShaderStage stage, const char *src, size_t *nwords,
     size_t len = strlen(src);
     uint64_t key = fnv64(src, len, 0xcbf29ce484222325ull) ^ (uint64_t)stage;
     if (hle_glsl_vulkan11()) {
-        key ^= 0x5350563133000000ull;   /* x1box: SPIR-V 1.3 builds apart from 1.6's */
+        key ^= 0x5350563133000000ull;   /* x1nexus: SPIR-V 1.3 builds apart from 1.6's */
     }
     uint64_t check = fnv64(src, len, 0x84222325cbf29ce4ull);
     *check_out = check;

@@ -374,7 +374,7 @@ static VkPipeline pipeline(VkShaderModule fs, VkFormat fmt)
 static bool init(void)
 {
     if (hle_compat_on()) {
-        g_ps.t = *hle_compat_table();   /* x1box: a 1.1 device's entry points are the layer's */
+        g_ps.t = *hle_compat_table();   /* x1nexus: a 1.1 device's entry points are the layer's */
     } else {
         volkLoadDeviceTable(&g_ps.t, g_hvk.dev);
     }

@@ -1,6 +1,6 @@
 <resources>
-  <string name="app_name">X1 Nexus</string>
-  <string name="setup_title">Welcome to X1 Nexus</string>
+  <string name="app_name">X1nexus</string>
+  <string name="setup_title">Welcome to X1nexus</string>
   <string name="setup_subtitle">Locate your original Xbox files.</string>
   <string name="setup_not_set">Not set</string>
   <string name="setup_selected_file_fallback_name">selected file</string>
@@ -37,12 +37,12 @@
   <string name="setup_hdd_value">Hard Disk: %1$s</string>
 
   <string name="setup_disc_title">Games Folder</string>
-  <string name="setup_disc_body">Pick your games folder using SAF. X1 Nexus will scan it for playable images.</string>
+  <string name="setup_disc_body">Pick your games folder using SAF. X1nexus will scan it for playable images.</string>
   <string name="setup_pick_disc">Choose Games Folder</string>
   <string name="setup_disc_value">Games Folder: %1$s</string>
 
-  <string name="library_title">X1 Nexus</string>
-  <string name="build_badge">X1 NEXUS · ENHANCED</string>
+  <string name="library_title">X1nexus</string>
+  <string name="build_badge">X1NEXUS · ENHANCED</string>
   <string name="library_boot_dashboard">BOOT DASHBOARD</string>
   <string name="library_boot_dashboard_note">Requires a hard drive image with the Microsoft dashboard installed. Barebones HDD layouts will not work.</string>
   <string name="library_snapshots">SNAPSHOTS</string>
@@ -91,20 +91,20 @@
   <string name="library_regular_iso_badge">! Convert to XISO</string>
   <string name="library_game_path">Path: %1$s</string>
   <string name="library_open_game">Open</string>
-  <string name="library_about_button_desc">About X1 Nexus</string>
-  <string name="library_about_title">About X1 Nexus</string>
-  <string name="library_about_message">X1 Nexus is a community project based on xemu. Select a link below:</string>
+  <string name="library_about_button_desc">About X1nexus</string>
+  <string name="library_about_title">About X1nexus</string>
+  <string name="library_about_message">X1nexus is a community project based on xemu. Select a link below:</string>
   <string name="library_about_open_failed">Unable to open link.</string>
-  <string name="library_about_link_source">Source Code (X1 Nexus)</string>
+  <string name="library_about_link_source">Source Code (X1nexus)</string>
   <string name="library_about_link_privacy">Privacy Policy</string>
   <string name="library_about_link_fork">Forked From (xemu)</string>
   <string name="library_about_link_license">License (LICENSE)</string>
   <string name="library_about_link_disclaimer">License Disclaimer (COPYING)</string>
-  <string name="library_about_url_source" translatable="false">https://github.com/izzy2lost/xemu</string>
-  <string name="library_about_url_privacy" translatable="false">https://www.izzy2lost.com/x1box-privacy</string>
+  <string name="library_about_url_source" translatable="false">https://github.com/shadow/xemu</string>
+  <string name="library_about_url_privacy" translatable="false">https://www.shadow.com/x1nexus-privacy</string>
   <string name="library_about_url_fork" translatable="false">https://github.com/xemu-project/xemu</string>
-  <string name="library_about_url_license" translatable="false">https://github.com/izzy2lost/xemu/blob/master/LICENSE</string>
-  <string name="library_about_url_disclaimer" translatable="false">https://github.com/izzy2lost/xemu/blob/master/COPYING</string>
+  <string name="library_about_url_license" translatable="false">https://github.com/shadow/xemu/blob/master/LICENSE</string>
+  <string name="library_about_url_disclaimer" translatable="false">https://github.com/shadow/xemu/blob/master/COPYING</string>
 
   <string name="library_settings">Settings</string>
 
@@ -120,7 +120,7 @@
   <string name="settings_filtering_nearest">Nearest</string>
   <string name="settings_vsync">VSync</string>
   <string name="xemu_files_required">This game runs in xemu, which needs the MCPX boot ROM, flash ROM and hard disk.</string>
-  <string name="frontend_launch_unresolved">Could not access that game from the frontend intent. Pick the same folder in X1 Nexus first, or use a content URI.</string>
+  <string name="frontend_launch_unresolved">Could not access that game from the frontend intent. Pick the same folder in X1nexus first, or use a content URI.</string>
   <string name="settings_gpu_driver_title">GPU Driver</string>
   <string name="settings_gpu_driver_desc">Use a custom Vulkan driver for better performance or compatibility on Adreno devices.</string>
   <string name="settings_gpu_driver_system">Active driver: System default</string>

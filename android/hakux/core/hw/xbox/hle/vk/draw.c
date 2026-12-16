@@ -222,7 +222,7 @@ static bool tex_format(uint32_t x, TexFmt *o)
         return true;
     case HLE_XFMT_A4R4G4B4: case HLE_XFMT_LIN_A4R4G4B4:
         if (!g_hvk.caps.fmt4444) {
-            /* x1box: without VK_EXT_4444_formats, the same 16 bits as B4G4R4A4
+            /* x1nexus: without VK_EXT_4444_formats, the same 16 bits as B4G4R4A4
              * (b = A, g = R, r = G, a = B) swizzled back */
             VkComponentMapping m = SW(G, R, A, B);
             o->fmt = VK_FORMAT_B4G4R4A4_UNORM_PACK16; o->sw = m; return true;
@@ -375,7 +375,7 @@ static bool make_image(HleVkTex *t, const TexFmt *tf, VkImageUsageFlags usage)
 static void pipe_async_init(void);
 
 /*
- * x1box: HleFfPush in a storage buffer, for devices whose push constants hold
+ * x1nexus: HleFfPush in a storage buffer, for devices whose push constants hold
  * fewer than its 256 bytes (the Adreno 610's 128). The shaders' block becomes
  * a std430 buffer at set 2 (glsl_compile.c rewrites HLE_PUSH_GLSL); each push
  * writes the block into this frame slot's part of a ring and binds it there

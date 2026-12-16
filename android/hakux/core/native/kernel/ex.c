@@ -136,7 +136,7 @@ void nc_kernel_set_video(int64_t flags, int av_pack)
     g_av_pack = av_pack;
 }
 
-/* x1box: the console keys of xemu's console (nc_kernel_set_console_keys),
+/* x1nexus: the console keys of xemu's console (nc_kernel_set_console_keys),
  * so that saves are signed as xemu signs them: one hard disk for both
  * cores. */
 static uint8_t g_cert_key[16], g_console_hd[16];
@@ -262,7 +262,7 @@ static uint8_t *eeprom(NcKernel *k)
             memcpy(g_eeprom + 0x1C, g_eeprom + 0x36, 16);
             eeprom_store();
         }
-        /* x1box: xemu's console's HD key, kept, so that saves locked to the
+        /* x1nexus: xemu's console's HD key, kept, so that saves locked to the
          * console are xemu's too (the app re-signs the ones made before:
          * HakuxSaveResigner, which keeps the key this had) */
         if (g_have_hd && memcmp(g_eeprom + 0x1C, g_console_hd, 16)) {
@@ -982,7 +982,7 @@ const uint8_t *nc_kernel_eeprom(NcKernel *k)
 }
 
 /*
- * x1box: the title's keys as the console's kernel makes them at its start,
+ * x1nexus: the title's keys as the console's kernel makes them at its start,
  * each HMAC-SHA1(the certificate key, the key the XBE's certificate holds)
  * cut to 16 bytes: XboxSignatureKey (its saves, certificate +0xC0),
  * XboxLANKey (System Link, +0xB0), XboxAlternateSignatureKeys (the saves of

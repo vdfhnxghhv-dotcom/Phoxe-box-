@@ -26,7 +26,7 @@ if(EXISTS "${NC_ADRENOTOOLS}/CMakeLists.txt")
   add_subdirectory("${NC_ADRENOTOOLS}" adrenotools EXCLUDE_FROM_ALL)
 endif()
 
-# The app's System Link relay (xemu_lan.cpp): next to the core in the x1box
+# The app's System Link relay (xemu_lan.cpp): next to the core in the x1nexus
 # tree, android/app/src/main/cpp.
 set(NC_LAN_RELAY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../app/src/main/cpp" CACHE PATH "xemu_lan.cpp's folder")
 

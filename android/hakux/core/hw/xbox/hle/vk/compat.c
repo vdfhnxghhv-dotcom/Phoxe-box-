@@ -1,5 +1,5 @@
 /*
- * x1box: the HLE GPU on Vulkan 1.1 drivers (compat.h).
+ * x1nexus: the HLE GPU on Vulkan 1.1 drivers (compat.h).
  */
 #include "hw/xbox/hle/base.h"
 #include "hw/xbox/hle/hle.h"

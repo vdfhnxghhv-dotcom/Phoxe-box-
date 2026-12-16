@@ -10,7 +10,7 @@
  */
 #include "native/core/xdvdfs.h"
 
-#include "x1box_chd.h"
+#include "x1nexus_chd.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -52,7 +52,7 @@ bool nc_disc_image_read(const NcDisc *d, uint64_t off, void *buf, size_t len)
         return pread_all(d->fd, buf, len, off);
     }
     pthread_mutex_lock(&d->chd->lock);
-    const bool ok = x1box_chd_read(d->chd->chd, off, buf, len);
+    const bool ok = x1nexus_chd_read(d->chd->chd, off, buf, len);
     pthread_mutex_unlock(&d->chd->lock);
     return ok;
 }
@@ -60,14 +60,14 @@ bool nc_disc_image_read(const NcDisc *d, uint64_t off, void *buf, size_t len)
 uint64_t nc_disc_image_size(const NcDisc *d)
 {
     struct stat st;
-    return d->chd ? x1box_chd_size(d->chd->chd)
+    return d->chd ? x1nexus_chd_size(d->chd->chd)
                   : fstat(d->fd, &st) == 0 ? (uint64_t)st.st_size : 0;
 }
 
 static void close_chd(NcDisc *d)
 {
     if (d->chd) {
-        x1box_chd_close(d->chd->chd);
+        x1nexus_chd_close(d->chd->chd);
         pthread_mutex_destroy(&d->chd->lock);
         free(d->chd);
         d->chd = NULL;
@@ -77,20 +77,20 @@ static void close_chd(NcDisc *d)
 static bool open_chd(NcDisc *d)
 {
     uint8_t head[8];
-    if (!pread_all(d->fd, head, sizeof(head), 0) || !x1box_chd_probe(head, sizeof(head))) {
+    if (!pread_all(d->fd, head, sizeof(head), 0) || !x1nexus_chd_probe(head, sizeof(head))) {
         return true;    /* not a CHD: the image itself */
     }
     char err[256] = "";
-    X1Chd *chd = x1box_chd_open_fd(d->fd, err, sizeof(err));
+    X1Chd *chd = x1nexus_chd_open_fd(d->fd, err, sizeof(err));
     if (!chd || !(d->chd = calloc(1, sizeof(*d->chd)))) {
         nc_log("hakuX-native", "disc: can't open the CHD: %s", err[0] ? err : "out of memory");
-        x1box_chd_close(chd);
+        x1nexus_chd_close(chd);
         return false;
     }
     d->chd->chd = chd;
     pthread_mutex_init(&d->chd->lock, NULL);
     nc_log("hakuX-native", "disc: CHD holding a %llu-byte image",
-           (unsigned long long)x1box_chd_size(chd));
+           (unsigned long long)x1nexus_chd_size(chd));
     return true;
 }
 

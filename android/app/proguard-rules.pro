@@ -1,4 +1,4 @@
--keep interface com.izzy2lost.x1box.XisoProgressCallback {
+-keep interface com.shadow.x1nexus.XisoProgressCallback {
     void onProgress(int, int);
 }
 

@@ -1,10 +1,10 @@
-# X1 BOX
+# X1nexus
 
-<a href="https://play.google.com/store/apps/details?id=com.izzy2lost.x1box&pcampaignid=web_share">
-  <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80"/>
-</a>
+**X1nexus** is an original Xbox and Sega Chihiro arcade emulator for Android, by **shadow**.
 
-X1 BOX is an original Xbox emulator for Android. It also runs Sega Chihiro arcade games.
+It is an Android frontend built on the [xemu](https://xemu.app) emulator core, with an
+additional fast core, [hakuX](https://github.com/rfandango/hakuX), that runs many titles
+through a high-level emulation path.
 
 > [!NOTE]
 > **4 GB of RAM or more is recommended.** Performance depends on your device and the game.
@@ -35,7 +35,7 @@ Choose the core in Settings. You can also set a different core for each game.
 - **Local multiplayer** with more than one controller
 
 ### Multiplayer and Online
-- **System Link over LAN:** play System Link games with other X1 BOX devices on the same Wi-Fi. One device hosts and the others join, with host discovery built in. It also works with xemu on PC.
+- **System Link over LAN:** play System Link games with other X1nexus devices on the same Wi-Fi. One device hosts and the others join, with host discovery built in. It also works with xemu on PC.
 - **XLink Kai:** play System Link games with people over the internet through a PC running the XLink Kai Engine.
 - **Insignia:** play on the Xbox Live replacement service. A setup guide in the app walks you through creating and recovering your account.
 
@@ -69,19 +69,29 @@ The **xemu core** also needs these original Xbox files:
 
 The **hakuX core does not need them**. It has its own built-in system software, so you only need your games.
 
-X1 BOX does not include any BIOS files or games.
+X1nexus does not include any BIOS files or games.
 
-## Project Origin
+## Credits
 
-- Forked from [xemu](https://github.com/xemu-project/xemu)
-- The hakuX core comes from [rfandango/hakuX](https://github.com/rfandango/hakuX)
+X1nexus is a frontend and integration project. The emulation work it builds on belongs to
+the upstream projects below; please support and credit them.
+
+- **[xemu](https://github.com/xemu-project/xemu)** — the original Xbox emulator core
+  (`xemu.app`). The full-console core in this app is xemu.
+- **[QEMU](https://www.qemu.org/)** — the machine emulation and TCG dynamic translation
+  that xemu is built on.
+- **[hakuX](https://github.com/rfandango/hakuX)** — the high-level emulation core
+  (FEX + HLE Xbox kernel + HLE GPU) used for the fast core.
 
 ## License
 
-- The xemu-based emulator follows the xemu and QEMU licensing. It is mostly **GNU GPL v2**, with some GPLv2-compatible parts (for example BSD or MIT code in TCG). See `LICENSE`, `COPYING` and `COPYING.LIB`.
-- The hakuX core in `android/hakux/core` is **GNU GPL v3 or later**. See `android/hakux/core/LICENSE`.
+- The xemu-based emulator follows the **xemu** and **QEMU** licensing. It is mostly
+  **GNU GPL v2**, with some GPLv2-compatible parts (for example BSD or MIT code in TCG).
+  See `LICENSE`, `COPYING` and `COPYING.LIB`.
+- The hakuX core in `android/hakux/core` is **GNU GPL v3 or later**. See
+  `android/hakux/core/LICENSE`.
 
 ## Notes
 
-- X1 BOX is not affiliated with Microsoft or Sega.
+- X1nexus is not affiliated with Microsoft or Sega.
 - Compatibility and performance vary by device and game.

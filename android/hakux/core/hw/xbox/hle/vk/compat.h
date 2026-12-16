@@ -1,5 +1,5 @@
 /*
- * x1box: the HLE GPU on Vulkan 1.1 drivers (the Adreno 610's, older Malis').
+ * x1nexus: the HLE GPU on Vulkan 1.1 drivers (the Adreno 610's, older Malis').
  *
  * The back end is written for Vulkan 1.3 plus extended dynamic state 1/2 and
  * vertex-input dynamic state. On a device without them, hle_compat_install

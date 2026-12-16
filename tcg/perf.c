@@ -332,7 +332,7 @@ void perf_android_maybe_enable(void)
         return;
     }
     snprintf(path, sizeof(path),
-             "/sdcard/Android/data/com.izzy2lost.x1box/files/tbdump-%d.bin",
+             "/sdcard/Android/data/com.shadow.x1nexus/files/tbdump-%d.bin",
              getpid());
     tbdump = safe_fopen_w(path);
     if (tbdump) {

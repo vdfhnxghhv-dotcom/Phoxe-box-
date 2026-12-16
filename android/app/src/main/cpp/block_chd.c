@@ -1,5 +1,5 @@
 /*
- * "chd" block driver: a MAME CHD disc image (x1box_chd.h) in the DVD drive,
+ * "chd" block driver: a MAME CHD disc image (x1nexus_chd.h) in the DVD drive,
  * read-only. The image it holds is what the drive sees, so a CHD of an
  * XISO or of a full disc dump works like that ISO. Probed by its magic, so
  * the -drive without a format (system/vl.c) picks it.
@@ -10,7 +10,7 @@
 #include "block/block_int.h"
 #include "qemu/module.h"
 
-#include "x1box_chd.h"
+#include "x1nexus_chd.h"
 
 typedef struct BDRVChdState {
     CoMutex lock;
@@ -19,7 +19,7 @@ typedef struct BDRVChdState {
 
 static int chd_probe(const uint8_t *buf, int buf_size, const char *filename)
 {
-    return x1box_chd_probe(buf, buf_size > 0 ? (size_t)buf_size : 0) ? 100 : 0;
+    return x1nexus_chd_probe(buf, buf_size > 0 ? (size_t)buf_size : 0) ? 100 : 0;
 }
 
 /* libchdr's reads of the file: from the coroutine of a request, or the main
@@ -62,7 +62,7 @@ static int chd_open(BlockDriverState *bs, QDict *options, int flags,
         error_setg_errno(errp, -size, "can't get the CHD's size");
         return size;
     }
-    s->chd = x1box_chd_open(chd_file_read, bs, size, err, sizeof(err));
+    s->chd = x1nexus_chd_open(chd_file_read, bs, size, err, sizeof(err));
     if (!s->chd) {
         error_setg(errp, "can't open the CHD: %s", err);
         return -EINVAL;
@@ -79,7 +79,7 @@ static void chd_refresh_limits(BlockDriverState *bs, Error **errp)
 static int64_t coroutine_fn GRAPH_RDLOCK chd_co_getlength(BlockDriverState *bs)
 {
     BDRVChdState *s = bs->opaque;
-    return x1box_chd_size(s->chd);
+    return x1nexus_chd_size(s->chd);
 }
 
 static int coroutine_fn GRAPH_RDLOCK
@@ -94,7 +94,7 @@ chd_co_preadv(BlockDriverState *bs, int64_t offset, int64_t bytes,
     qemu_co_mutex_lock(&s->lock);
     while (done < bytes) {
         size_t n = MIN(sizeof(buf), (size_t)(bytes - done));
-        if (!x1box_chd_read(s->chd, offset + done, buf, n)) {
+        if (!x1nexus_chd_read(s->chd, offset + done, buf, n)) {
             ret = -EIO;
             break;
         }
@@ -108,7 +108,7 @@ chd_co_preadv(BlockDriverState *bs, int64_t offset, int64_t bytes,
 static void chd_close(BlockDriverState *bs)
 {
     BDRVChdState *s = bs->opaque;
-    x1box_chd_close(s->chd);
+    x1nexus_chd_close(s->chd);
     s->chd = NULL;
 }
 
