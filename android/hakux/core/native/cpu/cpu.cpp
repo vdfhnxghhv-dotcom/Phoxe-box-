@@ -564,14 +564,14 @@ extern "C" bool nc_cpu_jit_guard_fault(NcCpu* cpu, const void* info, void* ucont
     return false;
   }
   auto* uc = static_cast<ucontext_t*>(ucontext);
-  const auto* Fp = SigRecord(uc, FPSIMD_MAGIC);
+  const auto* Fp = reinterpret_cast<const fpsimd_context*>(SigRecord(uc, FPSIMD_MAGIC));
   if (!Fp) {
     return false;
   }
   FEXCore::UncheckedLongJump::ManuallyLoadJumpBuf(
     Thread->RestartJump, Thread->JITGuardOverflowArgument,
     reinterpret_cast<uint64_t*>(uc->uc_mcontext.regs),
-    const_cast<__uint128_t*>(reinterpret_cast<const __uint128_t*>(Fp->vregs)),
+    const_cast<__uint128_t*>(Fp->vregs),
     &uc->uc_mcontext.pc);
   return true;
 #else

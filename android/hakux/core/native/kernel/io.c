@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -906,7 +907,27 @@ static void regrow(NcFile *nf, uint64_t from, uint64_t to)
         return;
     }
     static uint8_t buf[1u << 16];
-    for (uint64_t o = from; o < to;) {
+    uint64_t o = from;
+#ifdef __NR_copy_file_range
+    /* The old file is beside the new one (the same filesystem): let the
+     * kernel copy it, in one call where it can, instead of bouncing every
+     * 64 KiB through this thread. Forza's track cache grows/resizes files
+     * here; a 900 ms in-place copy stalled the vCPU and every interrupt. */
+    while (o < to) {
+        off_t in_off = (off_t)o, out_off = (off_t)o;
+        const size_t want = to - o < (1u << 20) ? (size_t)(to - o) : (1u << 20);
+        const long r = syscall(__NR_copy_file_range, old, &in_off, nf->fd, &out_off, want, 0);
+        if (r > 0) {
+            o += (uint64_t)r;
+            continue;
+        }
+        if (r < 0 && errno == EINTR) {
+            continue;
+        }
+        break;                          /* ENOSYS/EXDEV/etc.: finish with pread */
+    }
+#endif
+    for (; o < to;) {
         const size_t want = to - o < sizeof(buf) ? (size_t)(to - o) : sizeof(buf);
         const ssize_t r = pread(old, buf, want, (off_t)o);
         if (r <= 0 || pwrite(nf->fd, buf, (size_t)r, (off_t)o) != r) {

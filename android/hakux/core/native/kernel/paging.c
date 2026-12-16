@@ -5,7 +5,8 @@
  * tables, except one that reads CR3 and edits entries through the 0xF0000000
  * view of RAM, as Fable's pager does: it installs page tables for windows it
  * reserved and maps its pages into them, flushing with INVLPG or a CR3
- * reload. The page directory CR3 names starts empty (no 4 MiB present).
+ * reload. The page directory CR3 names starts empty except for its own
+ * self-map at 0xC0300000 (PDE 768), which Xbox kernel code reads directly.
  * After each flush, what the title wrote is applied to the guest mapping:
  * present PTEs and 4 MiB PDEs map their pages, cleared ones unmap. Entries
  * are compared with the ones applied last, so a flush costs a scan of the
@@ -38,8 +39,15 @@ uint32_t nc_paging_cr3(NcKernel *k)
             return 0;
         }
         memset(k->vm->ram + pa, 0, NC_PAGE);
+        /* The x86 page-directory self-map: PDE 768 points at the directory
+         * itself, so guest VA 0xC0300000..0xC03FFFFF is the directory and its
+         * page tables. Forza reads [0xC0300C00] (PDE 768) as kernel code
+         * does; without this the first read is a guest fault the title can't
+         * take, and the process dies at ~27 s. */
+        nc_wr32(k->vm->ram + pa + 4 * 768, pa | 0x007u);
         g_pd_pa = pa;
-        nc_log("hakuX-native", "paging: the title reads CR3; page directory at pa %08x", pa);
+        nc_log("hakuX-native", "paging: the title reads CR3; page directory at pa %08x "
+               "(self-map C0300000)", pa);
     }
     return g_pd_pa;
 }
