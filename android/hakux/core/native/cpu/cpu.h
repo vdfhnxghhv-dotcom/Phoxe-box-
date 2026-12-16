@@ -185,6 +185,12 @@ void nc_cpu_fault_resume(NcCpu *cpu, void *ucontext);
 /* The faulting access was a write (a data abort's WnR). */
 bool nc_cpu_fault_is_write(const void *ucontext);
 
+/* A SIGSEGV (SEGV_ACCERR) in FEX's JIT-emitter guard page: the translation
+ * outgrew its temporary buffer. Performs FEX's own longjmp to restart the same
+ * compile with a larger buffer. True if handled; the faulting thread then
+ * continues in the JIT compiler rather than dying in the signal handler. */
+bool nc_cpu_jit_guard_fault(NcCpu *cpu, const void *info, void *ucontext);
+
 /* A SIGBUS (si_code code) in translated guest code: an atomic access the host
  * can't make at that alignment (a locked x86 instruction at an address its
  * size doesn't divide), done by FEX's unaligned-access handler, which moves

@@ -20,10 +20,13 @@
 #include <FEXCore/HLE/SyscallHandler.h>
 #include <FEXCore/Utils/ArchHelpers/Arm64.h>
 #include <FEXCore/Utils/LogManager.h>
+#include <FEXCore/Utils/LongJump.h>
+#include <FEXCore/Utils/MathUtils.h>
 
 #include <asm/sigcontext.h>
 #include <cerrno>
 #include <cstring>
+#include <signal.h>
 #include <string>
 #include <sys/mman.h>
 #ifdef __ANDROID__
@@ -537,6 +540,46 @@ static const _aarch64_ctx* SigRecord(const ucontext_t* uc, uint32_t Magic) {
 extern "C" bool nc_cpu_fault_is_write(const void* ucontext) {
   const auto* Esr = reinterpret_cast<const esr_context*>(SigRecord(static_cast<const ucontext_t*>(ucontext), ESR_MAGIC));
   return Esr && (Esr->esr >> 6) & 1; // ISS.WnR of a data abort
+}
+
+// FEX emits each block into a temporary buffer whose last page is PROT_NONE.
+// If the emitter runs past the usable range, the store faults with
+// SEGV_ACCERR in a FEXMemJIT mapping; FEX's front ends longjmp to restart the
+// compile with a larger buffer. hakuX's own SIGSEGV handler runs before FEX's
+// signal delegator, so it must perform that same longjmp or the recovery path
+// is lost and the process dies inside otherwise-valid JIT memory.
+extern "C" bool nc_cpu_jit_guard_fault(NcCpu* cpu, const void* info, void* ucontext) {
+#if defined(__aarch64__)
+  if (!cpu || !cpu->Thread || !info || !ucontext) {
+    return false;
+  }
+  const auto* SigInfo = static_cast<const siginfo_t*>(info);
+  auto* Thread = cpu->Thread;
+  if (SigInfo->si_code != SEGV_ACCERR || !Thread->JITGuardPage) {
+    return false;
+  }
+  const uintptr_t Address = reinterpret_cast<uintptr_t>(SigInfo->si_addr);
+  const uintptr_t Guard = static_cast<uintptr_t>(Thread->JITGuardPage);
+  if (Address < Guard || Address >= Guard + FEXCore::Utils::FEX_PAGE_SIZE) {
+    return false;
+  }
+  auto* uc = static_cast<ucontext_t*>(ucontext);
+  const auto* Fp = SigRecord(uc, FPSIMD_MAGIC);
+  if (!Fp) {
+    return false;
+  }
+  FEXCore::UncheckedLongJump::ManuallyLoadJumpBuf(
+    Thread->RestartJump, Thread->JITGuardOverflowArgument,
+    reinterpret_cast<uint64_t*>(uc->uc_mcontext.regs),
+    const_cast<__uint128_t*>(reinterpret_cast<const __uint128_t*>(Fp->vregs)),
+    &uc->uc_mcontext.pc);
+  return true;
+#else
+  (void)cpu;
+  (void)info;
+  (void)ucontext;
+  return false;
+#endif
 }
 
 // As FEX's front ends do before they deliver a guest signal: the guest PC from the

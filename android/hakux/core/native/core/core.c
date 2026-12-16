@@ -432,6 +432,12 @@ bool nc_core_fault(NcCore *c, int sig, siginfo_t *info, void *ucontext)
     if (sig == SIGILL) {
         return false;
     }
+    /* FEX's JIT emitter guard page: a translation outgrew its temporary
+     * buffer and FEX expects to longjmp and retry with more space. The custom
+     * handler would otherwise report this valid recovery point as a crash. */
+    if (sig == SIGSEGV && nc_cpu_jit_guard_fault(c->cpu, info, ucontext)) {
+        return true;
+    }
     const uintptr_t pc = ((ucontext_t *)ucontext)->uc_mcontext.pc;
     if (sig == SIGBUS && nc_cpu_unaligned_fault(c->cpu, info->si_code, ucontext)) {
         /* Doom 3 keeps a critical section at 0x00BFD88E: RtlEnterCriticalSection's

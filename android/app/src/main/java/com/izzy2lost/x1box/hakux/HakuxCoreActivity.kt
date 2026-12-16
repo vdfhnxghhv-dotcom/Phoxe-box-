@@ -137,6 +137,10 @@ class HakuxCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
       3 -> "auto"
       else -> "stretch"
     }
+    /* Settings > Graphics, now honored by the native core too: asynchronous
+     * pipeline compilation and building cached shaders before the game starts. */
+    args += "asyncpipe=" + if (setting("async_compile")?.toBooleanStrictOrNull() == true) "1" else "0"
+    args += "prebuild=" + if (setting("setting_cache_shaders")?.toBooleanStrictOrNull() != false) "1" else "0"
     args += "tz=${TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000}"
     /* Settings > Audio: HRTF (3D audio), off unless turned on (per game too) */
     args += "hrtf=" + if (setting("setting_hrtf")?.toBooleanStrictOrNull() == true) "1" else "0"
