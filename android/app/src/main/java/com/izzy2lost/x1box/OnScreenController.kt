@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PointF
+import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -530,6 +531,27 @@ class OnScreenController @JvmOverloads constructor(
     return true
   }
 
+  private fun buttonCornerRadius(radius: Float): Float = radius * 0.45f
+
+  private fun buttonRect(center: PointF, radius: Float): RectF =
+    RectF(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+
+  private fun drawRoundButton(canvas: Canvas, center: PointF, radius: Float) {
+    val r = buttonCornerRadius(radius)
+    canvas.drawRoundRect(buttonRect(center, radius), r, r, paint)
+  }
+
+  private fun isPointInButton(x: Float, y: Float, center: PointF, radius: Float): Boolean {
+    val dx = kotlin.math.abs(x - center.x)
+    val dy = kotlin.math.abs(y - center.y)
+    if (dx > radius || dy > radius) return false
+    val corner = buttonCornerRadius(radius)
+    val innerX = dx - (radius - corner)
+    val innerY = dy - (radius - corner)
+    if (innerX <= 0f || innerY <= 0f) return true
+    return innerX * innerX + innerY * innerY <= corner * corner
+  }
+
   /** Set the colour, faded for controls the user hid (only drawn in the editor). */
   private fun setPaintColor(color: Int, hidden: Boolean) {
     paint.color = color
@@ -580,13 +602,13 @@ class OnScreenController @JvmOverloads constructor(
         if (lit) getButtonPressedColor(button) else getButtonColor(button),
         hidden
       )
-      canvas.drawCircle(state.center.x, state.center.y, state.radius, paint)
+      drawRoundButton(canvas, state.center, state.radius)
 
       // Button outline
       paint.style = Paint.Style.STROKE
       paint.strokeWidth = 3f
       setPaintColor(Color.argb(150, 255, 255, 255), hidden)
-      canvas.drawCircle(state.center.x, state.center.y, state.radius, paint)
+      drawRoundButton(canvas, state.center, state.radius)
 
       // Button labels
       paint.style = Paint.Style.FILL
@@ -604,12 +626,12 @@ class OnScreenController @JvmOverloads constructor(
     } else {
       Color.argb(120, 100, 100, 180)
     }
-    canvas.drawCircle(menuButtonCenter.x, menuButtonCenter.y, menuButtonRadius, paint)
+    drawRoundButton(canvas, menuButtonCenter, menuButtonRadius)
 
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 3f
     paint.color = Color.argb(150, 255, 255, 255)
-    canvas.drawCircle(menuButtonCenter.x, menuButtonCenter.y, menuButtonRadius, paint)
+    drawRoundButton(canvas, menuButtonCenter, menuButtonRadius)
 
     paint.style = Paint.Style.FILL
     paint.color = Color.WHITE
@@ -629,7 +651,11 @@ class OnScreenController @JvmOverloads constructor(
       paint.strokeWidth = if (selected) 6f else 3f
       paint.pathEffect = if (selected) null else dashEffect
       paint.color = if (selected) Color.argb(255, 120, 220, 60) else Color.argb(170, 255, 255, 255)
-      canvas.drawCircle(c.x, c.y, r, paint)
+      if (element is Element.StickElement) {
+        canvas.drawCircle(c.x, c.y, r, paint)
+      } else {
+        drawRoundButton(canvas, c, r)
+      }
     }
     paint.pathEffect = null
 
@@ -782,7 +808,7 @@ class OnScreenController @JvmOverloads constructor(
 
   private fun handleTouchDown(x: Float, y: Float, pointerId: Int) {
     // Check menu button first (UI button, not a controller input)
-    if (menuButtonPointerId == -1 && isPointInCircle(x, y, menuButtonCenter, menuButtonRadius)) {
+    if (menuButtonPointerId == -1 && isPointInButton(x, y, menuButtonCenter, menuButtonRadius)) {
       menuButtonPressed = true
       menuButtonPointerId = pointerId
       return
@@ -801,7 +827,7 @@ class OnScreenController @JvmOverloads constructor(
     // Check buttons
     buttons.forEach { (button, state) ->
       if (state.activePointerId == -1 && isVisible(elementOf(button)) &&
-        isPointInCircle(x, y, state.center, state.radius)) {
+        isPointInButton(x, y, state.center, state.radius)) {
         pressButton(button, state, pointerId)
         return
       }
@@ -821,7 +847,7 @@ class OnScreenController @JvmOverloads constructor(
     }
 
     if (menuButtonPointerId == pointerId) {
-      menuButtonPressed = isPointInCircle(x, y, menuButtonCenter, menuButtonRadius)
+      menuButtonPressed = isPointInButton(x, y, menuButtonCenter, menuButtonRadius)
       return
     }
 
@@ -835,7 +861,7 @@ class OnScreenController @JvmOverloads constructor(
     val activeButton = buttons.entries.firstOrNull { it.value.activePointerId == pointerId }
     if (activeButton != null) {
       val (button, state) = activeButton
-      if (isPointInCircle(x, y, state.center, state.radius)) {
+      if (isPointInButton(x, y, state.center, state.radius)) {
         return
       }
       releaseButton(button, state)
@@ -845,7 +871,7 @@ class OnScreenController @JvmOverloads constructor(
       // Never onto fast-forward: a slide must not toggle it.
       val hoveredButton = buttons.entries.firstOrNull { (b, s) ->
         b != Button.FAST_FORWARD && s.activePointerId == -1 && isVisible(elementOf(b)) &&
-          isPointInCircle(x, y, s.center, s.radius)
+          isPointInButton(x, y, s.center, s.radius)
       }
       if (hoveredButton != null) {
         val (newButton, newState) = hoveredButton

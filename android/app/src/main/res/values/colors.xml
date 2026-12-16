@@ -1,20 +1,20 @@
 <resources>
   <!-- Backgrounds -->
-  <color name="xemu_black">#080B08</color>
-  <color name="xemu_surface">#0E1410</color>
-  <color name="xemu_surface_variant">#161D17</color>
-  <color name="xemu_surface_container">#1C261D</color>
-  <color name="xemu_surface_container_high">#222E23</color>
+  <color name="xemu_black">#090D16</color>
+  <color name="xemu_surface">#111827</color>
+  <color name="xemu_surface_variant">#182132</color>
+  <color name="xemu_surface_container">#1B2436</color>
+  <color name="xemu_surface_container_high">#243044</color>
 
   <!-- Text -->
-  <color name="xemu_text">#EAF6EB</color>
-  <color name="xemu_text_muted">#A8BFA9</color>
+  <color name="xemu_text">#ECFDF5</color>
+  <color name="xemu_text_muted">#9FB3C8</color>
 
   <!-- Xbox Green — primary accent, brighter/more vivid -->
-  <color name="xemu_green">#66FF00</color>
-  <color name="xemu_green_light">#66FF00</color>
-  <color name="xemu_green_dark">#66FF00</color>
-  <color name="xemu_green_container">#1A5224</color>
+  <color name="xemu_green">#10B981</color>
+  <color name="xemu_green_light">#34D399</color>
+  <color name="xemu_green_dark">#059669</color>
+  <color name="xemu_green_container">#123B2F</color>
 
   <!-- Notice -->
   <color name="xemu_notice">#FFD54F</color>
@@ -24,7 +24,7 @@
   <color name="xemu_warning_container">#4A1515</color>
 
   <!-- Borders -->
-  <color name="xemu_outline">#66FF00</color>
-  <color name="xemu_outline_variant">#222E23</color>
-  <color name="xemu_outline_shadow">#15330B</color>
+  <color name="xemu_outline">#10B981</color>
+  <color name="xemu_outline_variant">#2A3A52</color>
+  <color name="xemu_outline_shadow">#0A2A20</color>
 </resources>

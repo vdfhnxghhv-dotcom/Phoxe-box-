@@ -59,20 +59,15 @@
 
   <!-- ── Shape Scales ── -->
 
-  <!--
-    M3 Expressive "Pill" shape.
-    Using 100dp (instead of 50%) avoids RelativeCornerSize edge cases
-    with ripple clipping in toggle groups. Material's shape system clamps
-    this to half the view height anyway, so visually identical to 50%.
-  -->
+  <!-- Rounded button shape used consistently across app controls. -->
   <style name="ShapeAppearance.Xemu.Pill" parent="">
     <item name="cornerFamily">rounded</item>
-    <item name="cornerSize">100dp</item>
+    <item name="cornerSize">12dp</item>
   </style>
 
   <style name="ShapeAppearance.Xemu.Medium" parent="ShapeAppearance.Material3.MediumComponent">
     <item name="cornerFamily">rounded</item>
-    <item name="cornerSize">16dp</item>
+    <item name="cornerSize">12dp</item>
   </style>
 
   <style name="ShapeAppearance.Xemu.Large" parent="ShapeAppearance.Material3.LargeComponent">
