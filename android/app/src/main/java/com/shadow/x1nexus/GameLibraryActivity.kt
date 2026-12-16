@@ -201,7 +201,6 @@ class GameLibraryActivity : AppCompatActivity() {
   private lateinit var gamesListContainer: LinearLayout
   private lateinit var gamesGridContainer: LinearLayout
   private lateinit var btnBootDashboard: MaterialButton
-  private lateinit var btnSettings: ImageButton
   private lateinit var btnSnapshots: MaterialButton
   private lateinit var btnConvertIso: MaterialButton
   private lateinit var btnAbout: ImageButton
@@ -331,7 +330,6 @@ class GameLibraryActivity : AppCompatActivity() {
     gamesListContainer = findViewById(R.id.library_games_container)
     gamesGridContainer = findViewById(R.id.library_games_grid_container)
     btnBootDashboard = findViewById(R.id.btn_boot_dashboard)
-    btnSettings = findViewById(R.id.btn_settings)
     btnSnapshots = findViewById(R.id.btn_snapshots)
     btnConvertIso = findViewById(R.id.btn_convert_iso)
     btnAbout = findViewById(R.id.btn_library_about)
@@ -367,9 +365,12 @@ class GameLibraryActivity : AppCompatActivity() {
     setupCarousel()
 
     gamesFolderUri = prefs.getString("gamesFolderUri", null)?.let(Uri::parse)
-    viewMode = prefs.getString("library_view_mode", null)
+    /* The horizontal cover-flow showcase is the X1nexus default look; the
+     * grid and list are one X (View) away. A fresh key retires the old list
+     * default so a redesign shows the new shelf, not the old vertical list. */
+    viewMode = prefs.getString("library_view_mode_x1nexus", null)
       ?.let { name -> LibraryViewMode.entries.firstOrNull { it.name == name } }
-      ?: if (prefs.getBoolean("library_cover_grid", false)) LibraryViewMode.GRID else LibraryViewMode.LIST
+      ?: LibraryViewMode.CAROUSEL
     boxArtLookupEnabled = true
     prefs.edit().putBoolean("library_box_art_lookup", true).apply()
 
@@ -381,9 +382,6 @@ class GameLibraryActivity : AppCompatActivity() {
         return@setOnClickListener
       }
       launchDashboard()
-    }
-    btnSettings.setOnClickListener {
-      startActivity(Intent(this, SettingsActivity::class.java))
     }
     findViewById<View>(R.id.btn_library_saves).setOnClickListener {
       startActivity(Intent(this, SaveManagerActivity::class.java))
@@ -402,6 +400,16 @@ class GameLibraryActivity : AppCompatActivity() {
     btnViewList.setOnClickListener { setDisplayMode(LibraryViewMode.LIST) }
     btnViewGrid.setOnClickListener { setDisplayMode(LibraryViewMode.GRID) }
     btnViewCarousel.setOnClickListener { setDisplayMode(LibraryViewMode.CAROUSEL) }
+    /* The bottom action prompts are live: A starts the shown game, B backs
+     * out, X cycles the view, Y opens Settings (its one entry point). */
+    findViewById<View>(R.id.library_prompt_select).setOnClickListener { launchShowcasedGame() }
+    findViewById<View>(R.id.library_prompt_back).setOnClickListener {
+      onBackPressedDispatcher.onBackPressed()
+    }
+    findViewById<View>(R.id.library_prompt_view).setOnClickListener { cycleViewMode() }
+    findViewById<View>(R.id.library_prompt_options).setOnClickListener {
+      startActivity(Intent(this, SettingsActivity::class.java))
+    }
     updateConvertButtonState()
 
     if (!isFolderReady(gamesFolderUri)) {
@@ -968,8 +976,7 @@ class GameLibraryActivity : AppCompatActivity() {
     }
     viewMode = nextMode
     prefs.edit()
-      .putString("library_view_mode", viewMode.name)
-      .putBoolean("library_cover_grid", viewMode == LibraryViewMode.GRID)
+      .putString("library_view_mode_x1nexus", viewMode.name)
       .apply()
     syncDisplayModeUi()
     renderGames()
@@ -1020,6 +1027,24 @@ class GameLibraryActivity : AppCompatActivity() {
     }
     val query = libraryFilter.lowercase(Locale.ROOT)
     return currentGames.filter { it.title.lowercase(Locale.ROOT).contains(query) }
+  }
+
+  /* A (Select): start the game the showcase shows (the centered cover), else the first shown. */
+  private fun launchShowcasedGame() {
+    val adapter = carouselAdapter
+    if (viewMode == LibraryViewMode.CAROUSEL && adapter != null && adapter.games.isNotEmpty()) {
+      val index = if (showcaseIndex in adapter.games.indices) showcaseIndex else 0
+      launchGame(adapter.games[index])
+      return
+    }
+    filteredGames().firstOrNull()?.let { launchGame(it) }
+  }
+
+  /* X (View): flip the library between the cover-flow, the grid and the list. */
+  private fun cycleViewMode() {
+    val order = listOf(LibraryViewMode.CAROUSEL, LibraryViewMode.GRID, LibraryViewMode.LIST)
+    val next = order[(order.indexOf(viewMode) + 1) % order.size]
+    setDisplayMode(next)
   }
 
   /* The quick-bar core chip: the default core, toggled in place. */

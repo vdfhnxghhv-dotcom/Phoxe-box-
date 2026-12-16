@@ -97,8 +97,12 @@
 #define MAX_OBJS 128
 #define MAX_ZREADS 8
 #define SCAN_IDLE_NS 100000000              /* nothing presented this long: the title isn't flipping */
-#define TEX_SLOTS 2048u                     /* the texture table (open addressing) */
-#define TEX_MAX 1536u                       /* ... this full: the least recently used go (tex_evict) */
+#define TEX_SLOTS 4096u                     /* the texture table (open addressing) */
+/* ... this full: the least recently used go (tex_evict). Raised from 1536
+ * with the table: PGR2 defines tens of thousands of textures over a run, and
+ * an eviction drops a whole quarter of them at once, redefined over the next
+ * frames -- seen as a brief dropout. A larger table evicts far less often. */
+#define TEX_MAX 3072u
 
 typedef struct PbObj {
     uint32_t id;
@@ -2386,10 +2390,13 @@ static void tex_evict(void)
         }
     }
     qsort(when, n, sizeof(when[0]), cmp_u64);
-    /* a quarter: all checked before the cut, and as many checked at it as
-     * that leaves room for (a scene's textures all checked at one epoch) */
-    const uint64_t cut = when[n / 4];
-    unsigned ties = n / 4;
+    /* an eighth: all checked before the cut, and as many checked at it as
+     * that leaves room for (a scene's textures all checked at one epoch).
+     * An eighth (from a quarter) with the larger table: each eviction drops
+     * ~the same count as before but far less often, so fewer textures vanish
+     * from the working set at once (a brief dropout). */
+    const uint64_t cut = when[n / 8];
+    unsigned ties = n / 8;
     for (unsigned i = 0; when[i] < cut; i++) {
         ties--;
     }
