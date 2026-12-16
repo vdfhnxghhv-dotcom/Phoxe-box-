@@ -682,7 +682,8 @@ static uint64_t HalReadWritePCISpace(NcKernel *k, NcFrame *f, const uint32_t *a)
  * screen). Yield once per call; the emulated clock advances meanwhile. */
 static uint64_t KeStallExecutionProcessor(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
-    if (a[0]) {
+    /* IRQL >= DISPATCH_LEVEL: never reschedule out of an ISR/DPC here. */
+    if (a[0] && k->current && k->current->state == NC_T_RUNNING && !k->in_isr && !k->in_dpc) {
         nc_ps_yield(k);
     }
     return 0;
