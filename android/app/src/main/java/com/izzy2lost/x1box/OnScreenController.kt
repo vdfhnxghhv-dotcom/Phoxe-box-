@@ -651,7 +651,7 @@ class OnScreenController @JvmOverloads constructor(
       paint.strokeWidth = if (selected) 6f else 3f
       paint.pathEffect = if (selected) null else dashEffect
       paint.color = if (selected) Color.argb(255, 120, 220, 60) else Color.argb(170, 255, 255, 255)
-      if (element is Element.StickElement) {
+      if (element == Element.LEFT_STICK || element == Element.RIGHT_STICK) {
         canvas.drawCircle(c.x, c.y, r, paint)
       } else {
         drawRoundButton(canvas, c, r)
