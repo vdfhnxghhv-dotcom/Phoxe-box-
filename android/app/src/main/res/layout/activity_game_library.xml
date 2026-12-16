@@ -126,26 +126,40 @@
               android:layout_width="0dp"
               android:layout_height="wrap_content"
               android:layout_weight="1"
+              android:minHeight="52dp"
+              android:maxLines="1"
+              android:ellipsize="end"
               android:text="@string/library_boot_dashboard"
               android:textColor="@color/xemu_black"
+              app:autoSizeTextType="uniform"
+              app:autoSizeMinTextSize="12sp"
+              app:autoSizeMaxTextSize="14sp"
+              app:autoSizeStepGranularity="1sp"
               app:icon="@drawable/ic_xemu_play"
               app:iconGravity="textStart"
               app:iconTint="@color/xemu_black"
-              app:iconPadding="8dp" />
+              app:iconPadding="6dp" />
 
             <com.google.android.material.button.MaterialButton
               android:id="@+id/btn_snapshots"
               style="@style/Widget.Xemu.Button.Outlined.Pill"
               android:layout_width="0dp"
               android:layout_height="wrap_content"
-              android:layout_marginStart="6dp"
+              android:layout_marginStart="8dp"
               android:layout_weight="1"
+              android:minHeight="52dp"
+              android:maxLines="1"
+              android:ellipsize="end"
               android:text="@string/library_snapshots"
               android:textColor="@color/game_library_top_button_content"
+              app:autoSizeTextType="uniform"
+              app:autoSizeMinTextSize="12sp"
+              app:autoSizeMaxTextSize="14sp"
+              app:autoSizeStepGranularity="1sp"
               app:icon="@drawable/ic_xemu_history"
               app:iconGravity="textStart"
               app:iconTint="@color/game_library_top_button_content"
-              app:iconPadding="8dp" />
+              app:iconPadding="6dp" />
           </LinearLayout>
 
           <!-- Hint + view mode buttons on one row -->

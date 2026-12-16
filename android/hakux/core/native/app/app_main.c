@@ -862,11 +862,31 @@ EXPORT int SDL_main(int argc, char *argv[])
         return 1;
     }
     /* no GL or Vulkan flag: the HLE GPU makes its own Vulkan surface of the
-     * window's ANativeWindow (hw/xbox/hle/vk/swapchain.c) */
-    SDL_Window *win = SDL_CreateWindow("hakuX", 0, 0, SDL_WINDOW_FULLSCREEN);
+     * window's ANativeWindow (hw/xbox/hle/vk/swapchain.c). Android can still
+     * be setting up the activity's surface when SDL_main starts: EGL/GL
+     * context creation then fails with "The window or its OpenGL context
+     * could not be made". Retry briefly rather than killing the launch, and
+     * fall back to a sized window if a full-screen one cannot be made. */
+    SDL_Window *win = NULL;
+    for (int attempt = 0; attempt < 12 && !win; ++attempt) {
+        win = SDL_CreateWindow("hakuX", 0, 0, SDL_WINDOW_FULLSCREEN);
+        if (!win) {
+            const char *err = SDL_GetError();
+            if (attempt == 0 || attempt == 11) {
+                nc_log("hakuX-app", "full-screen window (attempt %d): %s", attempt + 1, err);
+            }
+            SDL_Delay(50);
+        }
+    }
     if (!win) {
-        nc_log("hakuX-app", "window: %s", SDL_GetError());
-        return 1;
+        /* The HLE GPU draws into the ANativeWindow either way; a sized
+         * window is enough while the panel's full-screen mode settles. */
+        win = SDL_CreateWindow("hakuX", 1280, 720, SDL_WINDOW_RESIZABLE);
+        if (!win) {
+            nc_log("hakuX-app", "window: %s", SDL_GetError());
+            return 1;
+        }
+        nc_log("hakuX-app", "using a sized window: full-screen surface unavailable");
     }
     if (!nc_present_init()) {
         return 1;

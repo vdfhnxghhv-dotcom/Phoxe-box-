@@ -1760,7 +1760,23 @@ extern "C" int SDL_main(int argc, char* argv[]) {
     return 1;
   }
 
-  SDL_GLContext gl = SDL_GL_CreateContext(window);
+  /* Some devices (and freshly installed custom Vulkan drivers) do not give
+   * us GLES 3.2 on the first try. Step down through the ES versions before
+   * giving up, with the same window and attributes, so a launch survives a
+   * driver that only exposes 3.0 or 2.0. */
+  SDL_GLContext gl = nullptr;
+  struct GlRequest { int major; int minor; };
+  const GlRequest gl_requests[] = {{3, 2}, {3, 0}, {2, 0}};
+  for (const GlRequest& req : gl_requests) {
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, req.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, req.minor);
+    gl = SDL_GL_CreateContext(window);
+    if (gl) break;
+    __android_log_print(ANDROID_LOG_WARN, kLogTag,
+                        "SDL_GL_CreateContext GLES %d.%d failed: %s",
+                        req.major, req.minor, SDL_GetError());
+    SDL_Delay(50);
+  }
   if (!gl) {
     __android_log_print(ANDROID_LOG_ERROR, kLogTag, "SDL_GL_CreateContext failed: %s", SDL_GetError());
     SDL_DestroyWindow(window);

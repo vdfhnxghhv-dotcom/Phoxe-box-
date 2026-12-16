@@ -7,6 +7,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -531,7 +532,7 @@ class OnScreenController @JvmOverloads constructor(
     return true
   }
 
-  private fun buttonCornerRadius(radius: Float): Float = radius * 0.45f
+  private fun buttonCornerRadius(radius: Float): Float = radius * 0.42f
 
   private fun buttonRect(center: PointF, radius: Float): RectF =
     RectF(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
@@ -554,8 +555,37 @@ class OnScreenController @JvmOverloads constructor(
 
   /** Set the colour, faded for controls the user hid (only drawn in the editor). */
   private fun setPaintColor(color: Int, hidden: Boolean) {
+    paint.shader = null
     paint.color = color
     if (hidden) paint.alpha = paint.alpha / 4
+  }
+
+  /** A soft shaded body: a top highlight fading to a darker bottom edge. */
+  private fun shadeRoundButton(
+    canvas: Canvas,
+    center: PointF,
+    radius: Float,
+    top: Int,
+    bottom: Int,
+  ) {
+    paint.shader = android.graphics.LinearGradient(
+      center.x, center.y - radius, center.x, center.y + radius,
+      top, bottom, Shader.TileMode.CLAMP
+    )
+    drawRoundButton(canvas, center, radius)
+    paint.shader = null
+  }
+
+  /** Drop shadow under a control, sitting slightly below its centre. */
+  private fun drawControlShadow(canvas: Canvas, center: PointF, radius: Float, round: Boolean) {
+    paint.style = Paint.Style.FILL
+    setPaintColor(Color.argb(90, 0, 0, 0), false)
+    val shadowCenter = PointF(center.x, center.y + radius * 0.14f)
+    if (round) {
+      canvas.drawCircle(shadowCenter.x, shadowCenter.y, radius, paint)
+    } else {
+      drawRoundButton(canvas, shadowCenter, radius)
+    }
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -565,76 +595,123 @@ class OnScreenController @JvmOverloads constructor(
       canvas.drawColor(Color.argb(90, 0, 0, 0))
     }
 
-    // Draw analog sticks
+    // Analog sticks: a deep well, a thin emerald rim and a shaded thumbcap.
     sticks.forEach { (stick, state) ->
       val hidden = !isVisible(elementOf(stick))
       if (hidden && !editMode) return@forEach
-      // Outer circle
-      paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 4f
-      setPaintColor(Color.argb(100, 255, 255, 255), hidden)
+      drawControlShadow(canvas, state.center, state.radius, round = true)
+
+      paint.style = Paint.Style.FILL
+      setPaintColor(Color.argb(170, 10, 18, 30), hidden)
       canvas.drawCircle(state.center.x, state.center.y, state.radius, paint)
 
-      // Dead zone circle
-      setPaintColor(Color.argb(50, 255, 255, 255), hidden)
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 5f
+      setPaintColor(Color.argb(150, 16, 185, 129), hidden)
+      canvas.drawCircle(state.center.x, state.center.y, state.radius, paint)
+
+      // Dead zone ring, faint so it reads as a guide rather than a boundary.
+      paint.strokeWidth = 2f
+      setPaintColor(Color.argb(60, 255, 255, 255), hidden)
       canvas.drawCircle(state.center.x, state.center.y, state.radius * state.deadZone, paint)
 
-      // Stick position
       val stickX = state.center.x + state.currentPos.x * state.radius
       val stickY = state.center.y + state.currentPos.y * state.radius
-      
+      val capRadius = state.radius * 0.44f
       paint.style = Paint.Style.FILL
-      setPaintColor(
-        if (state.isPressed) Color.argb(200, 100, 150, 255) else Color.argb(150, 200, 200, 200),
-        hidden
-      )
-      canvas.drawCircle(stickX, stickY, state.radius * 0.4f, paint)
+      paint.shader = null
+      if (state.isPressed) {
+        setPaintColor(Color.argb(230, 16, 185, 129), hidden)
+      } else {
+        paint.shader = android.graphics.RadialGradient(
+          stickX, stickY - capRadius * 0.35f, capRadius * 0.2f,
+          stickX, stickY, capRadius,
+          intArrayOf(
+            Color.argb(235, 96, 118, 140),
+            Color.argb(235, 32, 45, 62),
+          ),
+          floatArrayOf(0f, 1f),
+          Shader.TileMode.CLAMP
+        )
+        paint.color = Color.WHITE
+        if (hidden) paint.alpha = paint.alpha / 4
+      }
+      canvas.drawCircle(stickX, stickY, capRadius, paint)
+      paint.shader = null
+
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 2f
+      setPaintColor(Color.argb(120, 255, 255, 255), hidden)
+      canvas.drawCircle(stickX, stickY, capRadius, paint)
     }
 
-    // Draw buttons
+    // Buttons: soft shadow, glossy body, bright rim, clear label.
     buttons.forEach { (button, state) ->
       val hidden = !isVisible(elementOf(button))
       if (hidden && !editMode) return@forEach
 
-      paint.style = Paint.Style.FILL
       val lit = state.isPressed || (button == Button.FAST_FORWARD && fastForward)
+      if (!hidden) drawControlShadow(canvas, state.center, state.radius, round = false)
+
+      paint.style = Paint.Style.FILL
+      if (lit) {
+        setPaintColor(getButtonPressedColor(button), hidden)
+      } else {
+        paint.shader = null
+        val base = getButtonColor(button)
+        val top = Color.argb(
+          minOf(255, Color.alpha(base) + 45),
+          minOf(255, Color.red(base) + 30),
+          minOf(255, Color.green(base) + 30),
+          minOf(255, Color.blue(base) + 30),
+        )
+        val bottom = Color.argb(
+          Color.alpha(base),
+          (Color.red(base) * 0.75f).toInt(),
+          (Color.green(base) * 0.75f).toInt(),
+          (Color.blue(base) * 0.75f).toInt(),
+        )
+        paint.shader = android.graphics.LinearGradient(
+          state.center.x, state.center.y - state.radius, state.center.x, state.center.y + state.radius,
+          top, bottom, Shader.TileMode.CLAMP
+        )
+        paint.color = base
+        if (hidden) paint.alpha = paint.alpha / 4
+      }
+      drawRoundButton(canvas, state.center, state.radius)
+      paint.shader = null
+
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = if (lit) 4f else 3f
       setPaintColor(
-        if (lit) getButtonPressedColor(button) else getButtonColor(button),
+        if (lit) Color.argb(230, 236, 253, 245) else Color.argb(150, 255, 255, 255),
         hidden
       )
       drawRoundButton(canvas, state.center, state.radius)
 
-      // Button outline
-      paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 3f
-      setPaintColor(Color.argb(150, 255, 255, 255), hidden)
-      drawRoundButton(canvas, state.center, state.radius)
-
-      // Button labels
       paint.style = Paint.Style.FILL
       setPaintColor(Color.WHITE, hidden)
       paint.textSize = state.radius * 0.8f
       paint.textAlign = Paint.Align.CENTER
-      val label = getButtonLabel(button)
-      canvas.drawText(label, state.center.x, state.center.y + state.radius * 0.3f, paint)
+      canvas.drawText(getButtonLabel(button), state.center.x, state.center.y + state.radius * 0.3f, paint)
     }
 
-    // Draw menu button (bottom-right corner)
+    // Menu button (bottom-right corner): same premium treatment as the pad.
+    val menuLit = menuButtonPressed
+    if (!menuLit) drawControlShadow(canvas, menuButtonCenter, menuButtonRadius, round = false)
     paint.style = Paint.Style.FILL
-    paint.color = if (menuButtonPressed) {
-      Color.argb(200, 120, 120, 220)
-    } else {
-      Color.argb(120, 100, 100, 180)
-    }
-    drawRoundButton(canvas, menuButtonCenter, menuButtonRadius)
-
+    shadeRoundButton(
+      canvas, menuButtonCenter, menuButtonRadius,
+      if (menuLit) Color.argb(240, 52, 211, 153) else Color.argb(200, 24, 75, 66),
+      if (menuLit) Color.argb(240, 5, 150, 105) else Color.argb(200, 12, 42, 34),
+    )
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 3f
-    paint.color = Color.argb(150, 255, 255, 255)
+    setPaintColor(Color.argb(170, 110, 231, 183), false)
     drawRoundButton(canvas, menuButtonCenter, menuButtonRadius)
 
     paint.style = Paint.Style.FILL
-    paint.color = Color.WHITE
+    setPaintColor(Color.WHITE, false)
     paint.textSize = menuButtonRadius * 1.0f
     paint.textAlign = Paint.Align.CENTER
     canvas.drawText("☰", menuButtonCenter.x, menuButtonCenter.y + menuButtonRadius * 0.35f, paint)

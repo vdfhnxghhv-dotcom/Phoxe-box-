@@ -693,10 +693,20 @@ bool hle_present_begin(struct ANativeWindow *win, uint32_t *w, uint32_t *h)
         if (win) {
             VkAndroidSurfaceCreateInfoKHR sci = { .sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR,
                                                   .window = win };
-            if (vkCreateAndroidSurfaceKHR(g_hvk.inst, &sci, NULL, &g_ps.surf) != VK_SUCCESS) {
+            VkResult sr = vkCreateAndroidSurfaceKHR(g_hvk.inst, &sci, NULL, &g_ps.surf);
+            /* The activity's surface can be a few frames behind SDL's
+             * window: Vulkan cannot make one yet, but the next refresh can.
+             * Keep trying for a short while instead of dropping presentation
+             * for the rest of the run (Halo and homebrew start early). */
+            if (sr == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR ||
+                (sr != VK_SUCCESS && hle_now_ns() - g_ps.lost_ns < 750000000ll)) {
                 g_ps.surf = VK_NULL_HANDLE;
                 g_ps.lost_ns = hle_now_ns();
-                hle_log("hakuX-hle-back", "present: no surface for the window");
+                hle_log("hakuX-hle-back", "present: no surface for the window (%d), retrying", (int)sr);
+            } else if (sr != VK_SUCCESS) {
+                g_ps.surf = VK_NULL_HANDLE;
+                g_ps.lost_ns = hle_now_ns();
+                hle_log("hakuX-hle-back", "present: no surface for the window (%d)", (int)sr);
             } else {
                 g_ps.win = win;
             }
