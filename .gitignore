@@ -18,6 +18,8 @@ GTAGS
 *.depend_raw
 *.swp
 *.patch
+!android/hakux/patches/
+!android/hakux/patches/*.patch
 *.gcov
 
 build.log

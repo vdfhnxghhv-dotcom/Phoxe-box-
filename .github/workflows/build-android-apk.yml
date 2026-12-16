@@ -80,6 +80,19 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           set -o pipefail
 
+          # Make NDK location explicit for Gradle (app build) and hakux/build-core.sh.
+          NDK_DIR="${ANDROID_SDK_ROOT}/ndk/30.0.16248370"
+          if [ ! -d "$NDK_DIR" ]; then
+            NDK_DIR="$(ls -1d "${ANDROID_SDK_ROOT}"/ndk/30.* 2>/dev/null | head -n1 || true)"
+          fi
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "Android NDK 30.0.16248370 was not found under ${ANDROID_SDK_ROOT}/ndk" >&2
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
           echo "Installed SDK packages:"
           sdkmanager --list_installed || true
 
@@ -92,7 +105,10 @@ jobs:
             pkg-config \
             python3 \
             python3-pip \
-            git
+            python3-mako \
+            git \
+            gettext \
+            ca-certificates
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -108,9 +124,12 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
+        env:
+          # Keep Gradle memory bounded on GitHub runners while native CMake/Ninja runs.
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4

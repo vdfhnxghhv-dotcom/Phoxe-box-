@@ -18,10 +18,25 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 android=$(cd "$here/.." && pwd)
 build_type=${1:-Release}
-ndk=${ANDROID_NDK_HOME:-$HOME/Android/Sdk/ndk/30.0.16248370}
+ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/30.0.16248370}}
 deps=$here/.deps
 build=$here/.build/$build_type
 out=$android/app/build/hakux-jniLibs/arm64-v8a
+
+# Resolve build tools for CI/local environments (AGP passes ANDROID_NDK_HOME).
+sdk_root=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}
+cmake_bin=${CMAKE:-}
+if [ -z "$cmake_bin" ]; then
+  if command -v cmake >/dev/null 2>&1; then
+    cmake_bin=$(command -v cmake)
+  elif [ -x "$sdk_root/cmake/3.22.1/bin/cmake" ]; then
+    cmake_bin="$sdk_root/cmake/3.22.1/bin/cmake"
+  else
+    cmake_bin=$(ls -1 "$sdk_root"/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -n1 || true)
+  fi
+fi
+[ -n "$cmake_bin" ] && export PATH="$(dirname "$cmake_bin"):$PATH"
+
 
 # Third-party sources at the revisions hakuX v1.0.0 pins (android/README.md
 # there); SDL is the app's own version, so libhakuxcore.so runs against the
@@ -98,7 +113,7 @@ fi
 # configured once, and again when it is pointed at another FEX
 if [ ! -f "$build/build.ninja" ] ||
    [ "$(sed -n 's/^HAKUX_FEX_DIR:[A-Z]*=//p' "$build/CMakeCache.txt")" != "$fex" ]; then
-  cmake -S "$here/core/native" -B "$build" -G Ninja \
+  "${cmake_bin:-cmake}" -S "$here/core/native" -B "$build" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
     -DCMAKE_BUILD_TYPE="$build_type" \
