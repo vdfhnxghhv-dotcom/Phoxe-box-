@@ -13,6 +13,8 @@ jobs:
   release:
     name: Pre-release
     if: github.repository_owner == 'xemu-project'
+    permissions:
+      contents: write
     uses: ./.github/workflows/release.yml
     with:
       ref: ${{ github.sha }}
