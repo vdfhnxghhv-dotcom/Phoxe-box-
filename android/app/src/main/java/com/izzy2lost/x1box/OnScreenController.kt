@@ -626,11 +626,8 @@ class OnScreenController @JvmOverloads constructor(
         paint.shader = android.graphics.RadialGradient(
           stickX, stickY - capRadius * 0.35f, capRadius * 0.2f,
           stickX, stickY, capRadius,
-          intArrayOf(
-            Color.argb(235, 96, 118, 140),
-            Color.argb(235, 32, 45, 62),
-          ),
-          floatArrayOf(0f, 1f),
+          Color.argb(235, 96, 118, 140),
+          Color.argb(235, 32, 45, 62),
           Shader.TileMode.CLAMP
         )
         paint.color = Color.WHITE
