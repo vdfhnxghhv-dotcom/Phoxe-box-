@@ -572,7 +572,7 @@ extern "C" bool nc_cpu_jit_guard_fault(NcCpu* cpu, const void* info, void* ucont
     Thread->RestartJump, Thread->JITGuardOverflowArgument,
     reinterpret_cast<uint64_t*>(uc->uc_mcontext.regs),
     const_cast<__uint128_t*>(Fp->vregs),
-    &uc->uc_mcontext.pc);
+    reinterpret_cast<uint64_t*>(&uc->uc_mcontext.pc));
   return true;
 #else
   (void)cpu;
