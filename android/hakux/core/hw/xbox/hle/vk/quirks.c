@@ -158,6 +158,12 @@ static const HleQuirk k_quirks[] = {
     /* ARMSX2: "Mali-G615's timestamp queries never resolve" under Arm's
      * driver; the Mali-G52's r34p0 the same (upstream) */
     { HLE_QUIRK_NO_TIMESTAMPS, "no_timestamps", no_timestamps_on },
+    /* Mali-G57 MC2, Arm's r40p0 (an Infinix X6528 user's log, 2026-12-16):
+     * the platform gralloc rejects R8/R8G8 images ("R8 format is not
+     * supported with this allocator"). The front end expands L8/A8/G8B8/
+     * R8B8/A8L8/AL8 textures to A8R8G8B8 instead; Adreno and other
+     * drivers keep the R8/R8G8 path. */
+    { HLE_QUIRK_NO_R8, "no_r8", mali },
 };
 
 static uint32_t g_defaults;

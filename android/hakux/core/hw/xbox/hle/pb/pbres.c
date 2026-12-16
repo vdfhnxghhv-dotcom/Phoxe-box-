@@ -14,6 +14,7 @@
 #include "hw/xbox/hle/tex/xg_swizzle.h"
 #include "hw/xbox/hle/vk/back.h"
 #include "hw/xbox/hle/vk/guest_ram.h"
+#include "hw/xbox/hle/vk/quirks.h"
 
 /* ---- arena ------------------------------------------------------------------- */
 
@@ -266,6 +267,52 @@ static bool tex_desc(const uint32_t h5[5], HleResDesc *dp, HleResInfo *rip)
     return true;
 }
 
+/* HLE_QUIRK_NO_R8: the 8/16-bit luminance/alpha formats whose R8 or R8G8
+ * image the Mali gralloc rejects; expanded to A8R8G8B8 on the way into the
+ * arena so the back end samples an ordinary RGBA image instead. */
+static bool r8_expandable(uint32_t xfmt)
+{
+    switch (xfmt) {
+    case HLE_XFMT_L8: case HLE_XFMT_LIN_L8:
+    case HLE_XFMT_AL8: case HLE_XFMT_LIN_AL8:
+    case HLE_XFMT_A8: case HLE_XFMT_LIN_A8:
+    case HLE_XFMT_A8L8: case HLE_XFMT_LIN_A8L8:
+    case HLE_XFMT_G8B8: case HLE_XFMT_LIN_G8B8:
+    case HLE_XFMT_R8B8: case HLE_XFMT_LIN_R8B8:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* One row to A8R8G8B8, matching each format's Vulkan view swizzle. */
+static void r8_expand_row(uint32_t xfmt, const uint8_t *s, uint8_t *d, uint32_t w)
+{
+    for (uint32_t x = 0; x < w; x++) {
+        uint8_t r, g, b, a;
+        switch (xfmt) {
+        case HLE_XFMT_L8: case HLE_XFMT_LIN_L8:
+            r = g = b = s[x]; a = 255; break;
+        case HLE_XFMT_AL8: case HLE_XFMT_LIN_AL8:
+            r = g = b = a = s[x]; break;        /* (R,R,R,R) */
+        case HLE_XFMT_A8: case HLE_XFMT_LIN_A8:
+            r = g = b = 255; a = s[x]; break;    /* (1,1,1,R) */
+        case HLE_XFMT_A8L8: case HLE_XFMT_LIN_A8L8:
+            r = g = b = s[2 * x]; a = s[2 * x + 1]; break;      /* (R,R,R,G) */
+        case HLE_XFMT_G8B8: case HLE_XFMT_LIN_G8B8:
+            r = b = s[2 * x]; g = a = s[2 * x + 1]; break;      /* (R,G,R,G) */
+        case HLE_XFMT_R8B8: case HLE_XFMT_LIN_R8B8:
+            g = b = s[2 * x]; r = a = s[2 * x + 1]; break;      /* (G,R,R,G) */
+        default:
+            r = g = b = 0; a = 255; break;
+        }
+        d[4 * x + 0] = b;
+        d[4 * x + 1] = g;
+        d[4 * x + 2] = r;
+        d[4 * x + 3] = a;
+    }
+}
+
 /* The texels of texture d (header words h5; P8: palette pal, npal entries)
  * unswizzled or converted into the arena as object id's image (HLE_OP_TEX);
  * false if they can't be (format, memory, arena). */
@@ -301,7 +348,8 @@ static bool tex_define(uint32_t id, const uint32_t h5[5], const HleResDesc *dp,
      * blocks in groups of four slices), depth halving per level */
     bool vol = d.kind == HLE_RK_VOLUME, dxtv = vol && (fi->flags & HLE_FI_DXT);
     bool dxtc = !vol && (fi->flags & HLE_FI_DXT) && g_hle_dxt_cpu;   /* x1box: no BC on the GPU */
-    const HleFmtInfo *ofi = p8 || dxtv || dxtc ? hle_fmt_info(HLE_XFMT_A8R8G8B8) : fi;
+    bool r8c = !p8 && !dxtv && !dxtc && hle_quirk(HLE_QUIRK_NO_R8) && r8_expandable(d.fmt);
+    const HleFmtInfo *ofi = p8 || dxtv || dxtc || r8c ? hle_fmt_info(HLE_XFMT_A8R8G8B8) : fi;
     uint32_t faces = d.kind == HLE_RK_CUBE ? 6 : 1, levels = MAX(ri.levels, 1u), total = 0;
     uint32_t depth = vol ? MAX(d.d, 1u) : 1;
     uint32_t volume_fmt = d.fmt;
@@ -347,12 +395,36 @@ static bool tex_define(uint32_t id, const uint32_t h5[5], const HleResDesc *dp,
                     for (uint32_t i = 0; i < w * h * dd; i++) {
                         o32[i] = pal[idx[i]];
                     }
+                } else if (r8c) {
+                    const uint32_t sbpp = fi->bpp / 8, srow = w * sbpp, slice = srow * h;
+                    g_autofree uint8_t *tmp = g_malloc((size_t)slice * dd);
+                    hle_xg_unswizzle_box(s, w, h, dd, NULL, tmp, srow, slice, 0, 0, 0, sbpp);
+                    for (uint32_t z = 0; z < dd; z++) {
+                        for (uint32_t y = 0; y < h; y++) {
+                            r8_expand_row(d.fmt, tmp + z * slice + y * srow,
+                                          dst + pos + (z * h + y) * row, w);
+                        }
+                    }
                 } else {
                     hle_xg_unswizzle_box(s, w, h, dd, NULL, dst + pos, row, row * h, 0, 0, 0,
                                          fi->bpp / 8);
                 }
             } else if (p8) {
                 hle_xg_unswizzle_rect_p8(s, sw, sh, &img, pal, dst + pos, row, 0, 0);
+            } else if (r8c) {
+                const uint32_t sbpp = fi->bpp / 8;
+                const uint8_t *ss = s;
+                uint32_t srow = pitch ? pitch : w * sbpp;
+                g_autofree uint8_t *tmp = NULL;
+                if (fi->flags & HLE_FI_SWZ) {
+                    tmp = g_malloc((size_t)w * h * sbpp);
+                    hle_xg_unswizzle_rect(s, sw, sh, &img, tmp, w * sbpp, 0, 0, sbpp);
+                    ss = tmp;
+                    srow = w * sbpp;
+                }
+                for (uint32_t y = 0; y < h; y++) {
+                    r8_expand_row(d.fmt, ss + y * srow, dst + pos + y * row, w);
+                }
             } else if (fi->flags & HLE_FI_SWZ) {
                 hle_xg_unswizzle_rect(s, sw, sh, &img, dst + pos, row, 0, 0, fi->bpp / 8);
             } else if (dxtc) {
@@ -395,7 +467,7 @@ static bool tex_define(uint32_t id, const uint32_t h5[5], const HleResDesc *dp,
     }
     HleCmdTex *c = hle_fe_begin(HLE_OP_TEX, sizeof(*c));
     c->id = id;
-    c->xfmt = p8 || dxtv || dxtc ? HLE_XFMT_A8R8G8B8 : d.fmt;
+    c->xfmt = p8 || dxtv || dxtc || r8c ? HLE_XFMT_A8R8G8B8 : d.fmt;
     c->w = d.w;
     c->h = d.h;
     c->d = depth;

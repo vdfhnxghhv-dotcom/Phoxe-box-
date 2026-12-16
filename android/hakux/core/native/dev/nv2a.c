@@ -45,6 +45,16 @@
 #define NV_PMC_BOOT_0       0x000000u
 #define NV_PMC_INTR_0       0x000100u
 #define NV_PMC_INTR_EN_0    0x000140u
+/* RAMDAC / PLLs: the XDK's samples read the core PLL coefficient, derive the
+ * NV2A core clock from it and bail out (later dereferencing an uninitialized
+ * pointer) when it is zero. pbgl_sample3 (title ffff0002) does this. These
+ * are xemu's reset values. */
+#define NV_PRAMDAC_NVPLL_COEFF       0x680500u
+#define NV_PRAMDAC_MPLL_COEFF        0x680504u
+#define NV_PRAMDAC_VPLL_COEFF        0x680508u
+#define NV_PRAMDAC_PLL_TEST_COUNTER  0x680514u
+#define NV_PFB_CFG0         0x100200u  /* partition config: samples check PART == 3 */
+#define NV_PFB_PART_MASK    0x00000003u
 #define NV_PFIFO_RUNOUT_STATUS 0x002400u
 #define NV_PFIFO_CACHE1_STATUS 0x003214u
 #define NV_PFIFO_CACHE1_DMA_PUSH 0x003220u
@@ -769,6 +779,13 @@ void nc_dev_nv2a_init(void)
     g_regs = calloc(1, NV2A_SIZE); /* pages are touched only where the guest writes */
     nc_wr32(g_regs + NV_PMC_BOOT_0, 0x02A000A1u);
     nc_wr32(g_regs + NV_PFB_CSTATUS, 64u << 20);
+    nc_wr32(g_regs + NV_PFB_CFG0, 3u & NV_PFB_PART_MASK);
+    /* xemu's PRAMDAC reset values: NVPLL 233.33 MHz, VPLL 25.18 MHz. The XDK
+     * samples compute the core clock from NVPLL and reject a zero result. */
+    nc_wr32(g_regs + NV_PRAMDAC_NVPLL_COEFF, 0x00011C01u);
+    nc_wr32(g_regs + NV_PRAMDAC_MPLL_COEFF, 0u);
+    nc_wr32(g_regs + NV_PRAMDAC_VPLL_COEFF, 0x0003C20Du);
+    nc_wr32(g_regs + NV_PRAMDAC_PLL_TEST_COUNTER, 0xF8000000u); /* all PLLs locked */
     char v[PROP_VALUE_MAX] = "";
     __system_property_get("debug.hakux.nvcensus", v);
     const char *e = getenv("NC_NV2A_CENSUS");

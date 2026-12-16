@@ -76,6 +76,13 @@ enum {
     /* Timestamp queries never resolve (Mali-G615 and the Mali-G52 under
      * Arm's driver): the GPU time profile (debug.hakux.prof) is off. */
     HLE_QUIRK_NO_TIMESTAMPS = 1u << 15,
+    /* R8/R8G8 images are rejected by the platform gralloc (Mali-G57,
+     * r40p0: "R8 format is not supported with this allocator"; the Vulkan
+     * path still proceeds with a fallback, but L8/A8/G8B8 textures may
+     * sample wrong or show as white). On this driver the front end expands
+     * those 8/16-bit textures to A8R8G8B8 in the arena and the back end
+     * samples an ordinary RGBA image, so the gralloc R8 path is not used. */
+    HLE_QUIRK_NO_R8 = 1u << 16,
 };
 
 extern uint32_t g_hle_quirks;
