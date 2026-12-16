@@ -6,6 +6,8 @@ on:
     branches:
       - master
 
+# Keep Android build config explicit for CI (SDK/NDK/CMake/Rust) and produce a debug APK.
+
 jobs:
   build-android-debug:
     name: Build Android Debug APK
