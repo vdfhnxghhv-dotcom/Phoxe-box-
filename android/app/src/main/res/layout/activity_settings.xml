@@ -43,9 +43,25 @@
           <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="0dp"
             android:text="@string/settings_title"
-            android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
+            android:textStyle="bold"
+            android:letterSpacing="0.02" />
+
+          <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="18dp"
+            android:background="@drawable/nexus_badge_background"
+            android:ellipsize="end"
+            android:letterSpacing="0.08"
+            android:maxLines="1"
+            android:text="@string/build_badge"
+            android:textColor="#6EE7B7"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
           <!-- ── FILES ── -->
           <TextView

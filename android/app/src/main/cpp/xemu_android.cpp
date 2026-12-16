@@ -1747,12 +1747,21 @@ extern "C" int SDL_main(int argc, char* argv[]) {
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
 
-  SDL_Window* window = SDL_CreateWindow(
-    "xemu (Android bootstrap)",
-    1280,
-    720,
-    SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
-  );
+  SDL_Window* window = nullptr;
+  for (int attempt = 0; attempt < 12 && !window; ++attempt) {
+    window = SDL_CreateWindow(
+      "xemu (Android bootstrap)",
+      1280,
+      720,
+      SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+    );
+    if (!window) {
+      __android_log_print(ANDROID_LOG_WARN, kLogTag,
+                          "SDL_CreateWindow attempt %d failed: %s",
+                          attempt + 1, SDL_GetError());
+      SDL_Delay(50);
+    }
+  }
 
   if (!window) {
     __android_log_print(ANDROID_LOG_ERROR, kLogTag, "SDL_CreateWindow failed: %s", SDL_GetError());

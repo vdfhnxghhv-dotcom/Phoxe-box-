@@ -55,7 +55,9 @@
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
               android:text="@string/library_title"
-              android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium" />
+              android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
+              android:textStyle="bold"
+              android:letterSpacing="0.04" />
 
             <ImageButton
               android:id="@+id/btn_library_about"
@@ -106,6 +108,19 @@
               app:tint="@color/game_library_top_button_content" />
           </LinearLayout>
 
+          <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/nexus_badge_background"
+            android:ellipsize="end"
+            android:letterSpacing="0.08"
+            android:maxLines="1"
+            android:text="@string/build_badge"
+            android:textColor="#6EE7B7"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
           <!--
             M3 Expressive button hierarchy:
             - Boot Dashboard: filled pill (primary action)
@@ -129,10 +144,12 @@
               android:minHeight="52dp"
               android:maxLines="1"
               android:ellipsize="end"
+              android:letterSpacing="0.03"
               android:text="@string/library_boot_dashboard"
               android:textColor="@color/xemu_black"
+              android:textStyle="bold"
               app:autoSizeTextType="uniform"
-              app:autoSizeMinTextSize="12sp"
+              app:autoSizeMinTextSize="13sp"
               app:autoSizeMaxTextSize="14sp"
               app:autoSizeStepGranularity="1sp"
               app:icon="@drawable/ic_xemu_play"
@@ -150,10 +167,12 @@
               android:minHeight="52dp"
               android:maxLines="1"
               android:ellipsize="end"
+              android:letterSpacing="0.03"
               android:text="@string/library_snapshots"
               android:textColor="@color/game_library_top_button_content"
+              android:textStyle="bold"
               app:autoSizeTextType="uniform"
-              app:autoSizeMinTextSize="12sp"
+              app:autoSizeMinTextSize="13sp"
               app:autoSizeMaxTextSize="14sp"
               app:autoSizeStepGranularity="1sp"
               app:icon="@drawable/ic_xemu_history"

@@ -619,6 +619,23 @@ static void make_hdd(const char *root)
     }
 }
 
+/* SDL can return a window before Android has attached its surface. The HLE
+ * presenter needs that ANativeWindow to make a Vulkan surface; waiting a
+ * fraction of a second here keeps Halo/homebrew from starting before the
+ * panel exists (the "window or its OpenGL context could not be made" case). */
+static void wait_for_window_surface(SDL_Window *win)
+{
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        if (SDL_GetPointerProperty(SDL_GetWindowProperties(win),
+                                   SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER,
+                                   NULL)) {
+            return;
+        }
+        SDL_Delay(50);
+    }
+    nc_log("hakuX-app", "ANativeWindow not ready after window creation; presentation will retry");
+}
+
 EXPORT int SDL_main(int argc, char *argv[])
 {
     if (argc < 3) {
@@ -888,6 +905,7 @@ EXPORT int SDL_main(int argc, char *argv[])
         }
         nc_log("hakuX-app", "using a sized window: full-screen surface unavailable");
     }
+    wait_for_window_surface(win);
     if (!nc_present_init()) {
         return 1;
     }

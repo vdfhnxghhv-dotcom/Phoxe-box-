@@ -103,6 +103,10 @@ static struct {
     uint64_t shown_key;
 } g_ps;
 
+/* Bounded retries for the first Vulkan surface of a fresh Android window.
+ * The activity's surface can trail SDL's window by a few frames. */
+static int g_surface_retries = 0;
+
 /* ---- shaders ---- */
 
 /* rect: x0, y0, x1, y1 in the window's clip space; rot: that space turned
@@ -495,6 +499,7 @@ static void drop_images(void)
 static void drop_window(void)
 {
     g_ps.shown = false;
+    g_surface_retries = 0;
     if (g_ps.sc || g_ps.surf) {
         idle();
     }
@@ -698,17 +703,22 @@ bool hle_present_begin(struct ANativeWindow *win, uint32_t *w, uint32_t *h)
              * window: Vulkan cannot make one yet, but the next refresh can.
              * Keep trying for a short while instead of dropping presentation
              * for the rest of the run (Halo and homebrew start early). */
+            const bool early_retry = g_surface_retries < 24;
             if (sr == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR ||
-                (sr != VK_SUCCESS && hle_now_ns() - g_ps.lost_ns < 750000000ll)) {
+                (sr != VK_SUCCESS &&
+                 (early_retry || hle_now_ns() - g_ps.lost_ns < 750000000ll))) {
                 g_ps.surf = VK_NULL_HANDLE;
                 g_ps.lost_ns = hle_now_ns();
+                g_surface_retries++;
                 hle_log("hakuX-hle-back", "present: no surface for the window (%d), retrying", (int)sr);
             } else if (sr != VK_SUCCESS) {
                 g_ps.surf = VK_NULL_HANDLE;
                 g_ps.lost_ns = hle_now_ns();
+                g_surface_retries = 0;
                 hle_log("hakuX-hle-back", "present: no surface for the window (%d)", (int)sr);
             } else {
                 g_ps.win = win;
+                g_surface_retries = 0;
             }
         }
     }

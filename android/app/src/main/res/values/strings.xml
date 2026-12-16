@@ -42,9 +42,10 @@
   <string name="setup_disc_value">Games Folder: %1$s</string>
 
   <string name="library_title">X1 Nexus</string>
-  <string name="library_boot_dashboard">Boot Dashboard</string>
+  <string name="build_badge">X1 NEXUS · ENHANCED</string>
+  <string name="library_boot_dashboard">BOOT DASHBOARD</string>
   <string name="library_boot_dashboard_note">Requires a hard drive image with the Microsoft dashboard installed. Barebones HDD layouts will not work.</string>
-  <string name="library_snapshots">Snapshots</string>
+  <string name="library_snapshots">SNAPSHOTS</string>
   <string name="library_convert_iso">ISO  ›  XISO</string>
   <string name="library_view_list">List</string>
   <string name="library_view_cover_grid">Covers</string>

@@ -1229,7 +1229,27 @@ static void sdl2_display_very_early_init(DisplayOptions *o)
     if (!g_android_direct_vulkan)
 #endif
     {
+#ifdef __ANDROID__
+        /* Android can hand back the window before EGL is ready, and some
+         * devices only expose GLES 3.0/2.0. Step down through the versions
+         * with short retries instead of killing the launch on the first
+         * "window or its OpenGL context could not be made" failure. */
+        static const int gl_versions[][2] = {{3, 2}, {3, 0}, {2, 0}};
+        for (size_t i = 0;
+             i < sizeof(gl_versions) / sizeof(gl_versions[0]) && !m_context;
+             ++i) {
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, gl_versions[i][0]);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, gl_versions[i][1]);
+            m_context = SDL_GL_CreateContext(m_window);
+            if (!m_context) {
+                fprintf(stderr, "xemu-android: GLES %d.%d context failed: %s\n",
+                        gl_versions[i][0], gl_versions[i][1], SDL_GetError());
+                SDL_Delay(50);
+            }
+        }
+#else
         m_context = SDL_GL_CreateContext(m_window);
+#endif
 
 #ifndef __ANDROID__
         if (m_context != NULL && epoxy_gl_version() < 40) {
