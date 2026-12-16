@@ -420,6 +420,28 @@ class SettingsActivity : AppCompatActivity() {
     EdgeToEdgeHelper.enable(this)
     EdgeToEdgeHelper.applySystemBarPadding(findViewById(R.id.settings_scroll))
 
+    /*
+     * The category bar (General & Library / Graphics & Performance /
+     * Controls & Chihiro / Network & Tools) jumps to that group's header in
+     * the one settings scroll view.
+     */
+    val categoryScroll = findViewById<androidx.core.widget.NestedScrollView>(R.id.settings_scroll)
+    val categoryJumpPx = (12 * resources.displayMetrics.density).toInt()
+    for ((buttonId, headerId) in listOf(
+      R.id.btn_category_general to R.id.settings_category_general,
+      R.id.btn_category_graphics to R.id.settings_category_graphics,
+      R.id.btn_category_controls to R.id.settings_category_controls,
+      R.id.btn_category_network to R.id.settings_category_network,
+    )) {
+      findViewById<View>(buttonId).setOnClickListener {
+        val header = findViewById<View>(headerId)
+        val rect = android.graphics.Rect()
+        header.getDrawingRect(rect)
+        categoryScroll.offsetDescendantRectToMyCoords(header, rect)
+        categoryScroll.smoothScrollTo(0, (rect.top - categoryJumpPx).coerceAtLeast(0))
+      }
+    }
+
     val toggleGraphicsApi = findViewById<MaterialButtonToggleGroup>(R.id.toggle_graphics_api)
     toggleCore = findViewById(R.id.toggle_core)
     val toggleFiltering   = findViewById<MaterialButtonToggleGroup>(R.id.toggle_filtering)

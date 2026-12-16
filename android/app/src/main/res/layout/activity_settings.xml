@@ -63,6 +63,86 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
+          <!-- ── CATEGORY NAV: General · Graphics · Controls · Network ── -->
+          <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="4dp"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:orientation="horizontal">
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_category_general"
+                style="@style/Widget.Xemu.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/settings_category_general"
+                android:textSize="12sp"
+                app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill" />
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_category_graphics"
+                style="@style/Widget.Xemu.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/settings_category_graphics"
+                android:textSize="12sp"
+                app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill" />
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_category_controls"
+                style="@style/Widget.Xemu.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/settings_category_controls"
+                android:textSize="12sp"
+                app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill" />
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_category_network"
+                style="@style/Widget.Xemu.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/settings_category_network"
+                android:textSize="12sp"
+                app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill" />
+
+            </LinearLayout>
+          </HorizontalScrollView>
+
+          <TextView
+            android:id="@+id/settings_category_general"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.06"
+            android:text="@string/settings_category_general"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="@color/xemu_green_light"
+            android:textStyle="bold" />
           <!-- ── FILES ── -->
           <TextView
             android:layout_width="wrap_content"
@@ -88,6 +168,17 @@
             android:layout_marginBottom="16dp"
             android:background="@color/xemu_outline_variant" />
 
+          <TextView
+            android:id="@+id/settings_category_graphics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.06"
+            android:text="@string/settings_category_graphics"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="@color/xemu_green_light"
+            android:textStyle="bold" />
           <!-- ── DISPLAY ── -->
           <TextView
             android:layout_width="wrap_content"
@@ -439,139 +530,6 @@
             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
             android:textColor="@color/xemu_text_muted" />
 
-          <!-- ── SEGA CHIHIRO ── -->
-          <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="16dp"
-            android:background="@color/xemu_outline_variant" />
-
-          <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/section_header_background"
-            android:text="@string/settings_chihiro_title"
-            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
-            android:textColor="@color/xemu_green_light" />
-
-          <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_desc"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <TextView
-            android:id="@+id/settings_chihiro_bios_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_bios_missing"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_pick_chihiro_bios"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_bios_pick" />
-
-          <TextView
-            android:id="@+id/settings_chihiro_mbrom_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_mbrom_missing"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_pick_chihiro_mbrom"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_mbrom_pick" />
-
-          <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:text="@string/settings_chihiro_controls"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:textColor="@color/xemu_text_muted" />
-
-          <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/toggle_chihiro_controls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.button.MaterialButton
-              android:id="@+id/btn_chihiro_gun"
-              style="?attr/materialButtonOutlinedStyle"
-              android:layout_width="0dp"
-              android:layout_height="wrap_content"
-              android:layout_weight="1"
-              android:text="@string/settings_chihiro_controls_gun" />
-
-            <com.google.android.material.button.MaterialButton
-              android:id="@+id/btn_chihiro_driving"
-              style="?attr/materialButtonOutlinedStyle"
-              android:layout_width="0dp"
-              android:layout_height="wrap_content"
-              android:layout_weight="1"
-              android:text="@string/settings_chihiro_controls_driving" />
-
-          </com.google.android.material.button.MaterialButtonToggleGroup>
-
-          <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="@string/settings_chihiro_controls_hint"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_chihiro_widescreen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:text="@string/settings_chihiro_widescreen"
-            android:textColor="@color/xemu_text_muted" />
-
-          <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="@string/settings_chihiro_widescreen_desc"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/settings_chihiro_folder_desc"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:textColor="@color/xemu_text_muted" />
-
-          <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_pick_chihiro_folder"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="@string/settings_chihiro_folder_pick" />
-
           <!-- ── VULKAN DRIVER ── -->
           <View
             android:layout_width="match_parent"
@@ -833,6 +791,161 @@
 
           </com.google.android.material.button.MaterialButtonToggleGroup>
 
+          <TextView
+            android:id="@+id/settings_category_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.06"
+            android:text="@string/settings_category_controls"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="@color/xemu_green_light"
+            android:textStyle="bold" />
+          <!-- ── SEGA CHIHIRO ── -->
+          <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp"
+            android:background="@color/xemu_outline_variant" />
+
+          <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/section_header_background"
+            android:text="@string/settings_chihiro_title"
+            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+            android:textColor="@color/xemu_green_light" />
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_desc"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <TextView
+            android:id="@+id/settings_chihiro_bios_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_bios_missing"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_pick_chihiro_bios"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_bios_pick" />
+
+          <TextView
+            android:id="@+id/settings_chihiro_mbrom_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_mbrom_missing"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_pick_chihiro_mbrom"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_mbrom_pick" />
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="@string/settings_chihiro_controls"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+            android:textColor="@color/xemu_text_muted" />
+
+          <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/toggle_chihiro_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+              android:id="@+id/btn_chihiro_gun"
+              style="?attr/materialButtonOutlinedStyle"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:text="@string/settings_chihiro_controls_gun" />
+
+            <com.google.android.material.button.MaterialButton
+              android:id="@+id/btn_chihiro_driving"
+              style="?attr/materialButtonOutlinedStyle"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:text="@string/settings_chihiro_controls_driving" />
+
+          </com.google.android.material.button.MaterialButtonToggleGroup>
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/settings_chihiro_controls_hint"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_chihiro_widescreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:text="@string/settings_chihiro_widescreen"
+            android:textColor="@color/xemu_text_muted" />
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/settings_chihiro_widescreen_desc"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/settings_chihiro_folder_desc"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/xemu_text_muted" />
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_pick_chihiro_folder"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/settings_chihiro_folder_pick" />
+
+          <TextView
+            android:id="@+id/settings_category_network"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.06"
+            android:text="@string/settings_category_network"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="@color/xemu_green_light"
+            android:textStyle="bold" />
           <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

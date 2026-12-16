@@ -1,49 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/library_root"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:background="@drawable/setup_wizard_background">
+  android:background="@drawable/library_backdrop">
 
-  <!-- Pull down to read the games folder again (GameLibraryActivity.refreshLibrary). -->
   <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     android:id="@+id/library_refresh"
     android:layout_width="0dp"
     android:layout_height="0dp"
-    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintBottom_toTopOf="@id/library_prompt_bar"
     app:layout_constraintEnd_toEndOf="parent"
     app:layout_constraintStart_toStartOf="parent"
     app:layout_constraintTop_toTopOf="parent">
 
-  <androidx.core.widget.NestedScrollView
-    android:id="@+id/library_scroll"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:clipToPadding="false"
-    android:fillViewport="true"
-    android:paddingHorizontal="@dimen/top_level_card_outer_padding_horizontal"
-    android:paddingVertical="@dimen/top_level_card_outer_padding_vertical">
-
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
+      android:id="@+id/library_scroll"
       android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:gravity="center_horizontal"
-      android:orientation="vertical">
+      android:layout_height="match_parent"
+      android:clipToPadding="false"
+      android:fillViewport="true"
+      android:paddingHorizontal="@dimen/top_level_card_outer_padding_horizontal"
+      android:paddingVertical="@dimen/top_level_card_outer_padding_vertical">
 
-      <com.google.android.material.card.MaterialCardView
+      <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:cardBackgroundColor="@color/xemu_surface"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="14dp"
-        app:strokeColor="@color/xemu_outline"
-        app:strokeWidth="2dp">
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
 
+        <!-- ── QUICK BAR: search / filter, view mode, core, settings ── -->
         <LinearLayout
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
+          android:background="@drawable/library_quick_bar_background"
           android:orientation="vertical"
-          android:padding="24dp">
+          android:paddingHorizontal="14dp"
+          android:paddingVertical="12dp">
 
           <LinearLayout
             android:layout_width="match_parent"
@@ -54,21 +48,11 @@
             <TextView
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
-              android:text="@string/library_title"
-              android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
-              android:textStyle="bold"
-              android:letterSpacing="0.04" />
-
-            <ImageButton
-              android:id="@+id/btn_library_about"
-              android:layout_width="36dp"
-              android:layout_height="36dp"
-              android:layout_marginStart="6dp"
-              android:background="?attr/selectableItemBackgroundBorderless"
-              android:contentDescription="@string/library_about_button_desc"
-              android:padding="6dp"
-              android:src="@drawable/ic_xemu_info"
-              app:tint="@color/game_library_top_button_content" />
+              android:letterSpacing="0.04"
+              android:text="@string/app_name"
+              android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+              android:textColor="@color/xemu_green_light"
+              android:textStyle="bold" />
 
             <View
               android:layout_width="0dp"
@@ -76,112 +60,92 @@
               android:layout_weight="1" />
 
             <ImageButton
+              android:id="@+id/btn_library_about"
+              android:layout_width="38dp"
+              android:layout_height="38dp"
+              android:background="?attr/selectableItemBackgroundBorderless"
+              android:contentDescription="@string/library_about_button_desc"
+              android:padding="7dp"
+              android:src="@drawable/ic_xemu_info"
+              app:tint="@color/game_library_top_button_content" />
+
+            <ImageButton
               android:id="@+id/btn_library_refresh"
-              android:layout_width="40dp"
-              android:layout_height="40dp"
-              android:layout_marginEnd="4dp"
+              android:layout_width="38dp"
+              android:layout_height="38dp"
               android:background="?attr/selectableItemBackgroundBorderless"
               android:contentDescription="@string/library_refresh"
-              android:padding="6dp"
+              android:padding="7dp"
               android:src="@drawable/ic_xemu_refresh"
               app:tint="@color/game_library_top_button_content" />
 
             <ImageButton
               android:id="@+id/btn_library_saves"
-              android:layout_width="40dp"
-              android:layout_height="40dp"
-              android:layout_marginEnd="4dp"
+              android:layout_width="38dp"
+              android:layout_height="38dp"
               android:background="?attr/selectableItemBackgroundBorderless"
               android:contentDescription="@string/save_manager_open"
-              android:padding="6dp"
+              android:padding="7dp"
               android:src="@drawable/ic_xemu_hard_drive"
               app:tint="@color/game_library_top_button_content" />
 
             <ImageButton
               android:id="@+id/btn_settings"
-              android:layout_width="40dp"
-              android:layout_height="40dp"
+              android:layout_width="38dp"
+              android:layout_height="38dp"
               android:background="?attr/selectableItemBackgroundBorderless"
               android:contentDescription="@string/library_settings"
-              android:padding="6dp"
+              android:padding="7dp"
               android:src="@drawable/ic_xemu_settings"
               app:tint="@color/game_library_top_button_content" />
           </LinearLayout>
 
-          <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/nexus_badge_background"
-            android:ellipsize="end"
-            android:letterSpacing="0.08"
-            android:maxLines="1"
-            android:text="@string/build_badge"
-            android:textColor="#6EE7B7"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-          <!--
-            M3 Expressive button hierarchy:
-            - Boot Dashboard: filled pill (primary action)
-            - Others: outlined pill (secondary actions)
-            All get the spring press animator via the global style.
-          -->
-
-          <!-- Dashboard + Snapshots -->
+          <!-- Search / filter + core switcher -->
           <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:baselineAligned="false"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-              android:id="@+id/btn_boot_dashboard"
+            <EditText
+              android:id="@+id/library_search_input"
               android:layout_width="0dp"
-              android:layout_height="wrap_content"
+              android:layout_height="40dp"
               android:layout_weight="1"
-              android:minHeight="52dp"
+              android:background="@drawable/library_search_field"
+              android:hint="@string/library_search_hint"
+              android:imeOptions="actionSearch"
+              android:inputType="text"
               android:maxLines="1"
-              android:ellipsize="end"
-              android:letterSpacing="0.03"
-              android:text="@string/library_boot_dashboard"
-              android:textColor="@color/xemu_black"
-              android:textStyle="bold"
-              app:autoSizeTextType="uniform"
-              app:autoSizeMinTextSize="13sp"
-              app:autoSizeMaxTextSize="14sp"
-              app:autoSizeStepGranularity="1sp"
-              app:icon="@drawable/ic_xemu_play"
-              app:iconGravity="textStart"
-              app:iconTint="@color/xemu_black"
-              app:iconPadding="6dp" />
+              android:paddingHorizontal="14dp"
+              android:singleLine="true"
+              android:textColor="@color/xemu_text"
+              android:textColorHint="@color/xemu_text_muted"
+              android:textSize="14sp" />
 
             <com.google.android.material.button.MaterialButton
-              android:id="@+id/btn_snapshots"
-              style="@style/Widget.Xemu.Button.Outlined.Pill"
-              android:layout_width="0dp"
-              android:layout_height="wrap_content"
+              android:id="@+id/btn_core_switch"
+              style="@style/Widget.Xemu.Button.Outlined"
+              android:layout_width="wrap_content"
+              android:layout_height="40dp"
               android:layout_marginStart="8dp"
-              android:layout_weight="1"
-              android:minHeight="52dp"
-              android:maxLines="1"
-              android:ellipsize="end"
-              android:letterSpacing="0.03"
-              android:text="@string/library_snapshots"
+              android:insetTop="0dp"
+              android:insetBottom="0dp"
+              android:minWidth="0dp"
+              android:minHeight="0dp"
+              android:paddingHorizontal="14dp"
+              android:text="@string/settings_core_hakux_short"
               android:textColor="@color/game_library_top_button_content"
-              android:textStyle="bold"
-              app:autoSizeTextType="uniform"
-              app:autoSizeMinTextSize="13sp"
-              app:autoSizeMaxTextSize="14sp"
-              app:autoSizeStepGranularity="1sp"
-              app:icon="@drawable/ic_xemu_history"
+              android:textSize="13sp"
+              app:icon="@drawable/ic_xemu_gamepad"
               app:iconGravity="textStart"
-              app:iconTint="@color/game_library_top_button_content"
-              app:iconPadding="6dp" />
+              app:iconPadding="6dp"
+              app:iconSize="18dp"
+              app:iconTint="@color/game_library_top_button_content" />
           </LinearLayout>
 
-          <!-- Hint + view mode buttons on one row -->
+          <!-- Long-press hint + view mode (List / Grid / Carousel) -->
           <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -202,6 +166,8 @@
               android:layout_width="0dp"
               android:layout_height="wrap_content"
               android:layout_weight="1"
+              android:ellipsize="end"
+              android:maxLines="2"
               android:text="@string/library_long_press_hint"
               android:textAppearance="@style/TextAppearance.Material3.BodySmall"
               android:textColor="@color/xemu_text_muted" />
@@ -212,12 +178,12 @@
               android:layout_width="40dp"
               android:layout_height="40dp"
               android:layout_marginStart="8dp"
+              android:contentDescription="@string/library_view_list"
               android:insetTop="0dp"
               android:insetBottom="0dp"
               android:minWidth="0dp"
               android:minHeight="0dp"
               android:padding="0dp"
-              android:contentDescription="@string/library_view_list"
               android:textColor="@color/game_library_view_toggle_content"
               app:backgroundTint="@color/game_library_view_toggle_background"
               app:icon="@drawable/ic_xemu_view_list"
@@ -231,12 +197,12 @@
               android:layout_width="40dp"
               android:layout_height="40dp"
               android:layout_marginStart="6dp"
+              android:contentDescription="@string/library_view_cover_grid"
               android:insetTop="0dp"
               android:insetBottom="0dp"
               android:minWidth="0dp"
               android:minHeight="0dp"
               android:padding="0dp"
-              android:contentDescription="@string/library_view_cover_grid"
               android:textColor="@color/game_library_view_toggle_content"
               app:backgroundTint="@color/game_library_view_toggle_background"
               app:icon="@drawable/ic_xemu_grid_view"
@@ -250,12 +216,12 @@
               android:layout_width="40dp"
               android:layout_height="40dp"
               android:layout_marginStart="6dp"
+              android:contentDescription="@string/library_view_carousel"
               android:insetTop="0dp"
               android:insetBottom="0dp"
               android:minWidth="0dp"
               android:minHeight="0dp"
               android:padding="0dp"
-              android:contentDescription="@string/library_view_carousel"
               android:textColor="@color/game_library_view_toggle_content"
               app:backgroundTint="@color/game_library_view_toggle_background"
               app:icon="@drawable/ic_xemu_view_carousel"
@@ -263,102 +229,344 @@
               app:iconPadding="0dp"
               app:iconTint="@color/game_library_view_toggle_content" />
           </LinearLayout>
+        </LinearLayout>
+
+        <!-- ── LIBRARY CARD ── -->
+        <com.google.android.material.card.MaterialCardView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="10dp"
+          app:cardBackgroundColor="@color/xemu_surface"
+          app:cardCornerRadius="28dp"
+          app:cardElevation="14dp"
+          app:strokeColor="@color/xemu_outline"
+          app:strokeWidth="2dp">
 
           <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <ProgressBar
-              android:id="@+id/library_loading"
-              style="?android:attr/progressBarStyleSmall"
-              android:layout_width="20dp"
-              android:layout_height="20dp"
-              android:indeterminateTint="@color/xemu_green"
-              android:visibility="gone" />
-
-            <ProgressBar
-              android:id="@+id/library_convert_progress"
-              style="?android:attr/progressBarStyleHorizontal"
-              android:layout_width="0dp"
-              android:layout_height="wrap_content"
-              android:layout_weight="1"
-              android:layout_marginStart="10dp"
-              android:max="100"
-              android:progress="0"
-              android:progressTint="@color/xemu_green"
-              android:visibility="gone" />
+            android:orientation="vertical"
+            android:padding="24dp">
 
             <TextView
-              android:id="@+id/library_loading_text"
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
-              android:layout_marginStart="10dp"
-              android:text="@string/library_loading_games"
+              android:background="@drawable/nexus_badge_background"
+              android:ellipsize="end"
+              android:letterSpacing="0.08"
+              android:maxLines="1"
+              android:text="@string/build_badge"
+              android:textColor="#6EE7B7"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+            <!-- Dashboard + Snapshots -->
+            <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="16dp"
+              android:baselineAligned="false"
+              android:orientation="horizontal">
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_boot_dashboard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:letterSpacing="0.03"
+                android:maxLines="1"
+                android:minHeight="52dp"
+                android:text="@string/library_boot_dashboard"
+                android:textColor="@color/xemu_black"
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="14sp"
+                app:autoSizeMinTextSize="13sp"
+                app:autoSizeStepGranularity="1sp"
+                app:autoSizeTextType="uniform"
+                app:icon="@drawable/ic_xemu_play"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconTint="@color/xemu_black" />
+
+              <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_snapshots"
+                style="@style/Widget.Xemu.Button.Outlined.Pill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:letterSpacing="0.03"
+                android:maxLines="1"
+                android:minHeight="52dp"
+                android:text="@string/library_snapshots"
+                android:textColor="@color/game_library_top_button_content"
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="14sp"
+                app:autoSizeMinTextSize="13sp"
+                app:autoSizeStepGranularity="1sp"
+                app:autoSizeTextType="uniform"
+                app:icon="@drawable/ic_xemu_history"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconTint="@color/game_library_top_button_content" />
+            </LinearLayout>
+
+            <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="20dp"
+              android:gravity="center_vertical"
+              android:orientation="horizontal">
+
+              <ProgressBar
+                android:id="@+id/library_loading"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:indeterminateTint="@color/xemu_green"
+                android:visibility="gone" />
+
+              <ProgressBar
+                android:id="@+id/library_convert_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="0"
+                android:progressTint="@color/xemu_green"
+                android:visibility="gone" />
+
+              <TextView
+                android:id="@+id/library_loading_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="@string/library_loading_games"
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="@color/xemu_text_muted"
+                android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- ── COVER-FLOW SHOWCASE ── -->
+            <LinearLayout
+              android:id="@+id/library_showcase"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:visibility="gone">
+
+              <TextView
+                android:id="@+id/tv_carousel_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:ellipsize="end"
+                android:gravity="center_horizontal"
+                android:letterSpacing="0.01"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                android:textColor="@color/xemu_text"
+                android:textStyle="bold" />
+
+              <!-- Bleeds over the card padding so side covers slide to the card edge. -->
+              <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/library_games_carousel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="-24dp"
+                android:layout_marginTop="4dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:nestedScrollingEnabled="false"
+                android:overScrollMode="never" />
+
+              <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                  android:id="@+id/tv_carousel_counter"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:background="@drawable/section_header_background"
+                  android:letterSpacing="0.08"
+                  android:textColor="@color/xemu_green_light"
+                  android:textSize="13sp"
+                  android:textStyle="bold" />
+
+                <View
+                  android:layout_width="0dp"
+                  android:layout_height="0dp"
+                  android:layout_weight="1" />
+
+                <TextView
+                  android:id="@+id/tv_library_filter"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:ellipsize="end"
+                  android:maxLines="1"
+                  android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                  android:textColor="@color/xemu_text_muted"
+                  android:visibility="gone" />
+              </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+              android:id="@+id/library_empty_text"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="20dp"
+              android:background="@drawable/setup_wizard_path_background"
+              android:text="@string/library_empty_games"
               android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
               android:textColor="@color/xemu_text_muted"
               android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+              android:id="@+id/btn_convert_iso"
+              style="?attr/materialButtonOutlinedStyle"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_gravity="center_horizontal"
+              android:layout_marginTop="8dp"
+              android:text="@string/library_convert_iso"
+              android:textColor="#FF5252"
+              android:visibility="gone"
+              app:rippleColor="#33FF5252"
+              app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill"
+              app:strokeColor="#FF5252" />
+
+            <LinearLayout
+              android:id="@+id/library_games_container"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:orientation="vertical"
+              android:visibility="gone" />
+
+            <LinearLayout
+              android:id="@+id/library_games_grid_container"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:clipChildren="false"
+              android:clipToPadding="false"
+              android:orientation="vertical"
+              android:visibility="gone" />
           </LinearLayout>
-
-          <TextView
-            android:id="@+id/library_empty_text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:background="@drawable/setup_wizard_path_background"
-            android:text="@string/library_empty_games"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:textColor="@color/xemu_text_muted"
-            android:visibility="gone" />
-
-          <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_convert_iso"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:text="@string/library_convert_iso"
-            android:textColor="#FF5252"
-            android:visibility="gone"
-            app:rippleColor="#33FF5252"
-            app:shapeAppearance="@style/ShapeAppearance.Xemu.Pill"
-            app:strokeColor="#FF5252" />
-
-          <LinearLayout
-            android:id="@+id/library_games_container"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical" />
-
-          <LinearLayout
-            android:id="@+id/library_games_grid_container"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:orientation="vertical"
-            android:visibility="gone" />
-
-          <!-- Bleeds over the card padding so side covers slide to the card edge. -->
-          <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/library_games_carousel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="-24dp"
-            android:layout_marginTop="8dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:nestedScrollingEnabled="false"
-            android:overScrollMode="never"
-            android:visibility="gone" />
-        </LinearLayout>
-      </com.google.android.material.card.MaterialCardView>
-    </LinearLayout>
-  </androidx.core.widget.NestedScrollView>
+        </com.google.android.material.card.MaterialCardView>
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
   </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+  <!-- ── ACTION PROMPTS (bottom corners) ── -->
+  <LinearLayout
+    android:id="@+id/library_prompt_bar"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="10dp"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/library_prompt_bar"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"
+    app:layout_constraintStart_toStartOf="parent">
+
+    <TextView
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:background="@drawable/library_prompt_key"
+      android:gravity="center"
+      android:text="@string/library_prompt_key_select"
+      android:textColor="@color/xemu_green_light"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:letterSpacing="0.08"
+      android:text="@string/library_prompt_select"
+      android:textColor="@color/xemu_text"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:layout_marginStart="16dp"
+      android:background="@drawable/library_prompt_key"
+      android:gravity="center"
+      android:text="@string/library_prompt_key_back"
+      android:textColor="@color/xemu_green_light"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:letterSpacing="0.08"
+      android:text="@string/library_prompt_back"
+      android:textColor="@color/xemu_text"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <View
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_weight="1" />
+
+    <TextView
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:background="@drawable/library_prompt_key"
+      android:gravity="center"
+      android:text="@string/library_prompt_key_view"
+      android:textColor="@color/xemu_green_light"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:letterSpacing="0.08"
+      android:text="@string/library_prompt_view"
+      android:textColor="@color/xemu_text"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:layout_marginStart="16dp"
+      android:background="@drawable/library_prompt_key"
+      android:gravity="center"
+      android:text="@string/library_prompt_key_options"
+      android:textColor="@color/xemu_green_light"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:letterSpacing="0.08"
+      android:text="@string/library_prompt_options"
+      android:textColor="@color/xemu_text"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+  </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

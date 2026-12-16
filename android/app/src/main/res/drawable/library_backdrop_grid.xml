@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  X1nexus library backdrop: a dark geometric grid. Drawn as a vector so it
+  scales to any screen; the grid reads as a subtle technical texture behind
+  the cover-flow shelf without fighting the cover art for attention.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="360dp"
+  android:height="360dp"
+  android:viewportWidth="360"
+  android:viewportHeight="360">
+
+  <path
+    android:fillColor="#0A0F1C"
+    android:pathData="M0,0h360v360h-360z" />
+
+  <!-- Vertical grid lines -->
+  <path
+    android:pathData="M40,0V360 M80,0V360 M120,0V360 M160,0V360 M200,0V360 M240,0V360 M280,0V360 M320,0V360"
+    android:strokeColor="#1C2E4A"
+    android:strokeWidth="1"
+    android:strokeAlpha="0.7" />
+
+  <!-- Horizontal grid lines -->
+  <path
+    android:pathData="M0,40H360 M0,80H360 M0,120H360 M0,160H360 M0,200H360 M0,240H360 M0,280H360 M0,320H360"
+    android:strokeColor="#152238"
+    android:strokeWidth="1"
+    android:strokeAlpha="0.7" />
+</vector>

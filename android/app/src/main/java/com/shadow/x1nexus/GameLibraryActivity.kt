@@ -11,8 +11,10 @@ import android.graphics.PorterDuff
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextWatcher
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.view.LayoutInflater
@@ -20,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.BaseAdapter
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -208,6 +211,18 @@ class GameLibraryActivity : AppCompatActivity() {
   private lateinit var gamesCarousel: RecyclerView
   private lateinit var carouselLayoutManager: LinearLayoutManager
   private val carouselSnapHelper = LinearSnapHelper()
+  /* Cover-flow showcase: the selected title above, the counter below. */
+  private lateinit var showcaseContainer: LinearLayout
+  private lateinit var carouselTitle: TextView
+  private lateinit var carouselCounter: TextView
+  private lateinit var libraryFilterLabel: TextView
+  private lateinit var searchInput: EditText
+  private lateinit var btnCoreSwitch: MaterialButton
+
+  /* The library filter (title substring); the counter shows the filtered total. */
+  private var libraryFilter = ""
+  /* The game the showcase header currently shows, to avoid redundant updates. */
+  private var showcaseIndex = -1
 
   private var gamesFolderUri: Uri? = null
   private var scanGeneration = 0
@@ -301,7 +316,7 @@ class GameLibraryActivity : AppCompatActivity() {
     OrientationLocker(this).enable()
     setContentView(R.layout.activity_game_library)
     EdgeToEdgeHelper.enable(this)
-    EdgeToEdgeHelper.applySystemBarPadding(findViewById(R.id.library_scroll))
+    EdgeToEdgeHelper.applySystemBarPadding(findViewById(R.id.library_root))
     registerExitConfirmation()
 
     // a recreated library (rotation) must not start the retry again
@@ -328,6 +343,27 @@ class GameLibraryActivity : AppCompatActivity() {
     btnViewGrid.isCheckable = true
     btnViewCarousel.isCheckable = true
     carouselCenteredUri = prefs.getString("library_carousel_uri", null)
+
+    showcaseContainer = findViewById(R.id.library_showcase)
+    carouselTitle = findViewById(R.id.tv_carousel_title)
+    carouselCounter = findViewById(R.id.tv_carousel_counter)
+    libraryFilterLabel = findViewById(R.id.tv_library_filter)
+    searchInput = findViewById(R.id.library_search_input)
+    btnCoreSwitch = findViewById(R.id.btn_core_switch)
+    searchInput.addTextChangedListener(object : TextWatcher {
+      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+      override fun afterTextChanged(s: Editable?) {
+        val query = s?.toString()?.trim().orEmpty()
+        if (query != libraryFilter) {
+          libraryFilter = query
+          renderGames()
+        }
+      }
+    })
+    btnCoreSwitch.setOnClickListener { toggleDefaultCore() }
+    updateCoreChip()
+
     setupCarousel()
 
     gamesFolderUri = prefs.getString("gamesFolderUri", null)?.let(Uri::parse)
@@ -386,6 +422,7 @@ class GameLibraryActivity : AppCompatActivity() {
     // back from a game: its saves to the cloud once it has exited (CloudSaveJob waits)
     CloudSaveJob.schedule(this)
     OrientationLocker(this).enable()
+    updateCoreChip()
     // the games folder changed in Settings (its Files section)
     if (prefs.getString("gamesFolderUri", null) != gamesFolderUri?.toString()) {
       refreshLibrary()
@@ -918,6 +955,8 @@ class GameLibraryActivity : AppCompatActivity() {
       if (viewMode == LibraryViewMode.LIST) View.VISIBLE else View.GONE
     gamesGridContainer.visibility =
       if (viewMode == LibraryViewMode.GRID) View.VISIBLE else View.GONE
+    showcaseContainer.visibility =
+      if (viewMode == LibraryViewMode.CAROUSEL) View.VISIBLE else View.GONE
     gamesCarousel.visibility =
       if (viewMode == LibraryViewMode.CAROUSEL) View.VISIBLE else View.GONE
   }
@@ -948,9 +987,14 @@ class GameLibraryActivity : AppCompatActivity() {
   }
 
   private fun renderGames() {
-    val games = currentGames
+    val games = filteredGames()
     syncDisplayModeUi()
     updateConvertButtonState(games)
+    libraryFilterLabel.visibility = if (libraryFilter.isBlank()) View.GONE else View.VISIBLE
+    if (libraryFilter.isNotBlank()) {
+      libraryFilterLabel.text = getString(R.string.library_filter_active, games.size, currentGames.size)
+    }
+    showcaseIndex = -1
     gamesListContainer.removeAllViews()
     gamesGridContainer.removeAllViews()
     if (viewMode != LibraryViewMode.CAROUSEL || games.isEmpty()) {
@@ -967,6 +1011,42 @@ class GameLibraryActivity : AppCompatActivity() {
       LibraryViewMode.GRID -> renderCoverGrid(games)
       LibraryViewMode.CAROUSEL -> renderCarousel(games)
     }
+  }
+
+  /* The library as shown: the whole set, narrowed by the search/filter field. */
+  private fun filteredGames(): List<GameEntry> {
+    if (libraryFilter.isBlank()) {
+      return currentGames
+    }
+    val query = libraryFilter.lowercase(Locale.ROOT)
+    return currentGames.filter { it.title.lowercase(Locale.ROOT).contains(query) }
+  }
+
+  /* The quick-bar core chip: the default core, toggled in place. */
+  private fun updateCoreChip() {
+    val core = HakuxLaunch.globalCore(prefs)
+    btnCoreSwitch.text = getString(
+      if (core == HakuxLaunch.CORE_HAKUX) R.string.settings_core_hakux_short
+      else R.string.settings_core_xemu_short
+    )
+  }
+
+  private fun toggleDefaultCore() {
+    val next = if (HakuxLaunch.globalCore(prefs) == HakuxLaunch.CORE_HAKUX) {
+      HakuxLaunch.CORE_XEMU
+    } else {
+      HakuxLaunch.CORE_HAKUX
+    }
+    prefs.edit().putString(HakuxLaunch.PREF_CORE, next).apply()
+    updateCoreChip()
+    Toast.makeText(
+      this,
+      getString(
+        if (next == HakuxLaunch.CORE_HAKUX) R.string.settings_core_hakux
+        else R.string.settings_core_xemu
+      ),
+      Toast.LENGTH_SHORT
+    ).show()
   }
 
   private fun updateConvertButtonState(games: List<GameEntry> = currentGames) {
@@ -1072,6 +1152,8 @@ class GameLibraryActivity : AppCompatActivity() {
     val nameText: TextView = view.findViewById(R.id.game_cover_name_text)
     val convertWarningText: TextView = view.findViewById(R.id.game_cover_convert_warning_text)
     val coverImage: ImageView = view.findViewById(R.id.game_cover_image)
+    val reflection: ImageView = view.findViewById(R.id.game_cover_reflection)
+    val reflectionFade: View = view.findViewById(R.id.game_cover_reflection_fade)
     var shade = -1
   }
 
@@ -1148,6 +1230,7 @@ class GameLibraryActivity : AppCompatActivity() {
       }
       holder.shade = -1
       bindCoverArt(holder.coverImage, game, model)
+      bindCoverReflection(holder.reflection, game, model)
     }
   }
 
@@ -1287,12 +1370,18 @@ class GameLibraryActivity : AppCompatActivity() {
     val centerX = width / 2f
     val itemWidth = carouselAdapter?.itemWidthPx?.takeIf { it > 0 }?.toFloat() ?: return
     val lift = dp(16).toFloat()
+    var centeredPosition = RecyclerView.NO_POSITION
+    var centeredDistance = Float.MAX_VALUE
     for (i in 0 until gamesCarousel.childCount) {
       val child = gamesCarousel.getChildAt(i)
       val holder = gamesCarousel.getChildViewHolder(child) as? CarouselHolder ?: continue
       val dx = (child.left + child.right) / 2f - centerX
       val side = Math.signum(dx)
       val t = kotlin.math.abs(dx) / itemWidth
+      if (t < centeredDistance) {
+        centeredDistance = t
+        centeredPosition = gamesCarousel.getChildAdapterPosition(child)
+      }
       val near = minOf(1f, t)
       val eased = near * near * (3f - 2f * near)
       val focus = 1f - eased
@@ -1315,6 +1404,9 @@ class GameLibraryActivity : AppCompatActivity() {
       val textAlpha = (1f - minOf(1f, t * 1.5f)).let { it * it }
       holder.nameText.alpha = textAlpha
       holder.convertWarningText.alpha = textAlpha
+      /* The selected cover gets a soft reflection; the side covers do not. */
+      holder.reflection.alpha = focus * 0.5f
+      holder.reflectionFade.alpha = focus * 0.8f
 
       val brightness = CAROUSEL_SIDE_BRIGHTNESS + (1f - CAROUSEL_SIDE_BRIGHTNESS) * focus
       val shade = (brightness * 255f).toInt().coerceIn(0, 255)
@@ -1327,6 +1419,21 @@ class GameLibraryActivity : AppCompatActivity() {
         }
       }
     }
+    if (centeredPosition != RecyclerView.NO_POSITION) {
+      updateShowcase(centeredPosition)
+    }
+  }
+
+  /* The cover-flow showcase header: the centered game's title and its position. */
+  private fun updateShowcase(position: Int) {
+    val adapter = carouselAdapter ?: return
+    if (adapter.games.isEmpty()) return
+    val index = ((position % adapter.games.size) + adapter.games.size) % adapter.games.size
+    if (index == showcaseIndex) return
+    showcaseIndex = index
+    val game = adapter.games[index]
+    carouselTitle.text = game.title
+    carouselCounter.text = getString(R.string.library_carousel_counter, index + 1, adapter.games.size)
   }
 
   private fun resolveCoverGridColumns(): Int {
@@ -1355,6 +1462,31 @@ class GameLibraryActivity : AppCompatActivity() {
     showCoverPlaceholder(coverView)
     if (model != null) {
       loadCoverArtIntoView(coverView, model, tag)
+    }
+  }
+
+  /*
+   * The showcase reflection under the selected cover: the same art, mirrored
+   * (android:scaleY="-1"), faded into the shelf by game_cover_reflection_fade.
+   * Its alpha follows the cover's focus (applyCarouselTransforms).
+   */
+  private fun bindCoverReflection(reflection: ImageView, game: GameEntry, model: Any?) {
+    reflection.dispose()
+    val tag = game.uri.toString() + ":reflection"
+    reflection.tag = tag
+    reflection.setImageDrawable(null)
+    if (model != null) {
+      reflection.load(model) {
+        crossfade(false)
+        listener(
+          onSuccess = { _, _ -> },
+          onError = { _, _ ->
+            if (reflection.tag == tag) {
+              reflection.setImageDrawable(null)
+            }
+          }
+        )
+      }
     }
   }
 
