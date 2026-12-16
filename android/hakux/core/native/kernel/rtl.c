@@ -9,6 +9,7 @@
 #include "native/kernel/rtl_case.h"
 
 #include <ctype.h>
+#include <stdio.h>
 
 static uint16_t str_len(NcKernel *k, uint32_t s)
 {
@@ -105,6 +106,152 @@ static uint64_t RtlCompareMemoryUlong(NcKernel *k, NcFrame *f, const uint32_t *a
         n += 4;
     }
     return n;
+}
+
+/* --- printf family (DbgPrint-style minimal formatter, guest-safe) --- */
+
+static const char *rtl_guest_str(NcKernel *k, uint32_t va, char *buf, size_t len)
+{
+    size_t n = 0;
+    if (!va) {
+        return "(null)";
+    }
+    for (; n + 1 < len; n++) {
+        if ((!n || !((va + n) & (NC_PAGE - 1))) && nc_vm_phys(k->vm, va + (uint32_t)n) == UINT32_MAX) {
+            break;
+        }
+        const char c = *(const char *)nc_vm_host(k->vm, va + (uint32_t)n);
+        if (!c) {
+            break;
+        }
+        buf[n] = c;
+    }
+    buf[n] = 0;
+    return buf;
+}
+
+static uint32_t rtl_garg(NcKernel *k, uint32_t *argp)
+{
+    uint32_t v = nc_vm_rd32(k->vm, *argp);
+    *argp += 4;
+    return v;
+}
+
+static int rtl_guest_vsnprintf(NcKernel *k, uint32_t dst_va, uint32_t dst_size,
+                               uint32_t fmt_va, uint32_t argp, bool has_size,
+                               const char *name)
+{
+    static unsigned logged;
+    if (logged < 8) {
+        logged++;
+        nc_log("hakuX-native", "rtl: %s called (buf=%08x size=%u fmt=%08x argp=%08x)",
+               name, dst_va, dst_size, fmt_va, argp);
+    }
+
+    char fmtbuf[512], arg[256], out[2048];
+    const char *fmt = rtl_guest_str(k, fmt_va, fmtbuf, sizeof(fmtbuf));
+    size_t n = 0;
+    for (const char *p = fmt; *p && n < sizeof(out) - 32; p++) {
+        if (*p != '%') {
+            out[n++] = *p;
+            continue;
+        }
+        char spec[16] = "%";
+        size_t s = 1;
+        p++;
+        while (*p && strchr("-+ #0123456789.lhI", *p) && s < sizeof(spec) - 2) {
+            /* keep width/flags; drop length modifiers for our host snprintf */
+            if (*p != 'l' && *p != 'h' && *p != 'I') {
+                spec[s++] = *p;
+            }
+            p++;
+        }
+        if (!*p) {
+            break;
+        }
+        spec[s++] = *p;
+        spec[s] = 0;
+        uint32_t v = rtl_garg(k, &argp);
+        switch (*p) {
+        case 's': {
+            const char *sv = v ? rtl_guest_str(k, v, arg, sizeof(arg)) : "(null)";
+            n += (size_t)snprintf(out + n, sizeof(out) - n, spec, sv);
+            break;
+        }
+        case 'c': case 'd': case 'i': case 'u': case 'x': case 'X':
+            n += (size_t)snprintf(out + n, sizeof(out) - n, spec, v);
+            break;
+        case 'p':
+            n += (size_t)snprintf(out + n, sizeof(out) - n, "%08x", v);
+            break;
+        case '%':
+            out[n++] = '%';
+            break;
+        default:
+            out[n++] = '%';
+            if (n < sizeof(out) - 1) out[n++] = *p;
+            break;
+        }
+    }
+    if (n >= sizeof(out)) {
+        n = sizeof(out) - 1;
+    }
+    out[n] = 0;
+
+    uint32_t limit = has_size ? dst_size : (uint32_t)sizeof(out);
+    if (dst_va && limit > 0) {
+        uint32_t copy = (uint32_t)n;
+        if (copy >= limit) {
+            copy = limit - 1;
+        }
+        for (uint32_t i = 0; i < copy; i++) {
+            uint32_t d = dst_va + i;
+            if ((!i || !(d & (NC_PAGE - 1))) && nc_vm_phys(k->vm, d) == UINT32_MAX) {
+                return -1;
+            }
+            *(uint8_t *)nc_vm_host(k->vm, d) = (uint8_t)out[i];
+        }
+        uint32_t term = dst_va + copy;
+        if ((!(copy) || !(term & (NC_PAGE - 1))) && nc_vm_phys(k->vm, term) == UINT32_MAX) {
+            return -1;
+        }
+        *(uint8_t *)nc_vm_host(k->vm, term) = 0;
+        if ((uint32_t)n >= limit) {
+            return -1; /* truncated */
+        }
+        return (int)copy;
+    }
+    if (dst_va && limit == 0) {
+        return -1;
+    }
+    return (int)n;
+}
+
+static uint64_t RtlVsnprintf(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    (void)f;
+    return (uint32_t)rtl_guest_vsnprintf(k, a[0], a[1], a[2], a[3], true, "RtlVsnprintf");
+}
+
+static uint64_t RtlSnprintf(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    /* cdecl varargs start after Format (3rd arg) on the guest stack. */
+    const uint32_t esp = nc_frame_gpr(f, NC_ESP);
+    const uint32_t argp = esp + 4 /*ret*/ + 4 * 3 /*Buffer,BufferSize,Format*/;
+    return (uint32_t)rtl_guest_vsnprintf(k, a[0], a[1], a[2], argp, true, "RtlSnprintf");
+}
+
+static uint64_t RtlVsprintf(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    (void)f;
+    return (uint32_t)rtl_guest_vsnprintf(k, a[0], 0xFFFFFFFFu, a[1], a[2], false, "RtlVsprintf");
+}
+
+static uint64_t RtlSprintf(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t esp = nc_frame_gpr(f, NC_ESP);
+    const uint32_t argp = esp + 4 /*ret*/ + 4 * 2 /*Buffer,Format*/;
+    return (uint32_t)rtl_guest_vsnprintf(k, a[0], 0xFFFFFFFFu, a[1], argp, false, "RtlSprintf");
 }
 
 /* The memory routines run as guest code (kernel.c's install_fast_paths);
@@ -420,4 +567,8 @@ void nc_rtl_register(NcKernel *k)
     nc_kernel_impl(k, "RtlNtStatusToDosError", RtlNtStatusToDosError);
     nc_kernel_impl(k, "RtlTimeToTimeFields", RtlTimeToTimeFields);
     nc_kernel_impl(k, "RtlTimeFieldsToTime", RtlTimeFieldsToTime);
+    nc_kernel_impl(k, "RtlSnprintf", RtlSnprintf);
+    nc_kernel_impl(k, "RtlSprintf", RtlSprintf);
+    nc_kernel_impl(k, "RtlVsnprintf", RtlVsnprintf);
+    nc_kernel_impl(k, "RtlVsprintf", RtlVsprintf);
 }
