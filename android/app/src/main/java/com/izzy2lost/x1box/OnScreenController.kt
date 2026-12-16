@@ -623,9 +623,8 @@ class OnScreenController @JvmOverloads constructor(
       if (state.isPressed) {
         setPaintColor(Color.argb(230, 16, 185, 129), hidden)
       } else {
-        paint.shader = android.graphics.RadialGradient(
-          stickX, stickY - capRadius * 0.35f, capRadius * 0.2f,
-          stickX, stickY, capRadius,
+        paint.shader = android.graphics.LinearGradient(
+          stickX, stickY - capRadius, stickX, stickY + capRadius,
           Color.argb(235, 96, 118, 140),
           Color.argb(235, 32, 45, 62),
           Shader.TileMode.CLAMP
