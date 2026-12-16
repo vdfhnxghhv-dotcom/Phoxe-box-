@@ -915,7 +915,7 @@ static void regrow(NcFile *nf, uint64_t from, uint64_t to)
      * here; a 900 ms in-place copy stalled the vCPU and every interrupt. */
     while (o < to) {
         off_t in_off = (off_t)o, out_off = (off_t)o;
-        const size_t want = to - o < (1u << 20) ? (size_t)(to - o) : (1u << 20);
+        const size_t want = to - o < (8u << 20) ? (size_t)(to - o) : (8u << 20);
         const long r = syscall(__NR_copy_file_range, old, &in_off, nf->fd, &out_off, want, 0);
         if (r > 0) {
             o += (uint64_t)r;

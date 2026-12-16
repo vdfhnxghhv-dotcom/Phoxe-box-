@@ -948,12 +948,18 @@ static void input_gun(ChihiroJVSState *jvs, const NcPadState *p)
         down = held >= GUN_TRIGGER_DELAY_NS && (g_gun_down || held < GUN_TRIGGER_DELAY_NS + GUN_TRIGGER_MIN_NS);
     }
     pthread_mutex_unlock(&g_gun_lock);
-    if (!live) {
+    /* A touch aims/fires while the finger is down; once it lifts, the pad
+     * gets the gun back. The old g_gun_live stayed true for the rest of the
+     * run after any touch, so a physical pad could never aim or fire a gun
+     * game again. A pad's A/RT fires even while a touch is held. */
+    const bool touch_active = live && (g_gun_down || g_gun_pressed_ns);
+    if (!touch_active) {
         x = (p->lx + 32768) / 65535.0f;
         y = (32767 - p->ly) / 65535.0f;
         on = true;
         down = PRESSED(*p, A_A) || PRESSED(*p, A_RT);
     }
+    const bool pad_fire = PRESSED(*p, A_A) || PRESSED(*p, A_RT);
     const bool reload = PRESSED(*p, A_B);
     const bool pedal = PRESSED(*p, A_LT);
 
@@ -964,7 +970,7 @@ static void input_gun(ChihiroJVSState *jvs, const NcPadState *p)
         jvs->analog[0] = (uint16_t)(MIN(MAX(x, 0.0f), 1.0f) * 0xFFFF);
         jvs->analog[1] = (uint16_t)(MIN(MAX(y, 0.0f), 1.0f) * 0xFFFF);
     }
-    if (down || reload) {
+    if (down || pad_fire || reload) {
         sw0 |= 0x02;
     }
     if (reload) {

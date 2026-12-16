@@ -676,6 +676,18 @@ static uint64_t HalReadWritePCISpace(NcKernel *k, NcFrame *f, const uint32_t *a)
     return 0;
 }
 
+/* KeStallExecutionProcessor(MicroSeconds): the console busy-waits; the
+ * cooperative scheduler must get a turn or a title that stalls while another
+ * thread initializes spins forever (homebrew engine init froze on its first
+ * screen). Yield once per call; the emulated clock advances meanwhile. */
+static uint64_t KeStallExecutionProcessor(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0]) {
+        nc_ps_yield(k);
+    }
+    return 0;
+}
+
 static uint64_t HalNothing(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
     return 0;
@@ -1047,7 +1059,7 @@ void nc_ex_register(NcKernel *k)
     nc_kernel_impl(k, "PhyGetLinkState", PhyGetLinkState);
     nc_kernel_impl(k, "PhyInitialize", HalNothing);     /* STATUS_SUCCESS: the PHY is ready (nvnet.c) */
     nc_kernel_impl(k, "KeBugCheck", KeBugCheck);
-    nc_kernel_impl(k, "KeStallExecutionProcessor", HalNothing);
+    nc_kernel_impl(k, "KeStallExecutionProcessor", KeStallExecutionProcessor);
     nc_kernel_impl(k, "KeSaveFloatingPointState", KeFloatingPointState);
     nc_kernel_impl(k, "KeRestoreFloatingPointState", KeFloatingPointState);
     nc_kernel_impl(k, "KeInitializeDpc", KeInitializeDpc);

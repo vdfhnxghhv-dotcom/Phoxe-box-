@@ -2565,7 +2565,11 @@ int hle_back_start(void)
     if (r) {
         return r;
     }
-    if (hle_vk_guest_ram_init() || hle_vk_arena_init(32u << 20) || hle_vk_land_init(16u << 20) ||
+    /* 64 MiB instead of 32: the decoder was blocked on a full arena when the
+     * GPU fell behind (Forza/Halo frames burst uploads). The extra slack is
+     * host memory only; the Adreno path shares the same ring and is not
+     * otherwise changed. */
+    if (hle_vk_guest_ram_init() || hle_vk_arena_init(64u << 20) || hle_vk_land_init(16u << 20) ||
         hle_fe_init() || hle_tl_init(on_complete) || hle_draw_init()) {
         hle_log("hakuX-hle-back", "back end init failed");
         return -3;
