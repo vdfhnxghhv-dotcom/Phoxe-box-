@@ -1206,6 +1206,22 @@ static uint64_t NtOpenFile(NcKernel *k, NcFrame *f, const uint32_t *a)
     return st;
 }
 
+/* IoCreateFile(FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, AllocationSize,
+ *   FileAttributes, ShareAccess, Disposition, CreateOptions, Options): the file-system
+ * driver's open, with the same host-backed namespace and disposition handling as
+ * NtCreateFile. The EaBuffer/EaLength and Options arguments have no counterpart here
+ * (the built-in FATX mounts have no extended attributes). */
+static uint64_t IoCreateFile(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    uint32_t h = 0, info = 0;
+    const uint32_t st = do_open(k, a[1], a[2], a[7], a[8], &h, &info);
+    io_status(k, a[3], st, info);
+    if (st == NC_STATUS_SUCCESS) {
+        nc_vm_wr32(k->vm, a[0], h);
+    }
+    return st;
+}
+
 /* --------------------------------------------------------- read, write */
 
 static uint64_t file_size(const NcFile *nf)
@@ -1657,18 +1673,16 @@ static void network_open_info(const NcFile *nf, uint8_t *o)
     nc_wr32(o + 0x30, attrs);
 }
 
-/* NtQueryInformationFile(FileHandle, IoStatusBlock, FileInformation, Length, FileInformationClass) */
-static uint64_t NtQueryInformationFile(NcKernel *k, NcFrame *f, const uint32_t *a)
+/* The information query shared by NtQueryInformationFile (a handle) and
+ * IoQueryFileInformation (a FILE_OBJECT). */
+static uint32_t query_file_info(NcKernel *k, const NcFile *nf, uint32_t iosb, uint32_t buf, uint32_t length,
+                                uint32_t cls, uint32_t *len_out)
 {
-    NcFile *nf = file_of(k, a[0]);
-    if (!nf) {
-        return NC_STATUS_INVALID_HANDLE;
-    }
     uint8_t o[0x38];                    /* the largest class's; the caller's buffer once it fits */
     uint64_t t[4], size;
     uint32_t attrs, len;
     file_facts(nf, t, &size, &attrs);
-    switch (a[4]) {
+    switch (cls) {
     case 4: /* FileBasicInformation: times, FileAttributes */
         len = 0x28;
         memset(o, 0, len);
@@ -1713,16 +1727,29 @@ static uint64_t NtQueryInformationFile(NcKernel *k, NcFrame *f, const uint32_t *
         nc_wr32(o, 0);
         break;
     default:
-        nc_log("hakuX-native-io", "query information class %u on %s not implemented", a[4], nf->path);
-        io_status(k, a[1], 0xC0000003u, 0); /* STATUS_INVALID_INFO_CLASS */
+        nc_log("hakuX-native-io", "query information class %u on %s not implemented", cls, nf->path);
+        io_status(k, iosb, 0xC0000003u, 0); /* STATUS_INVALID_INFO_CLASS */
         return 0xC0000003u;
     }
-    if (a[3] < len) {
+    if (len_out) {
+        *len_out = len;
+    }
+    if (length < len) {
         return STATUS_BUFFER_TOO_SMALL;
     }
-    memcpy(nc_vm_host(k->vm, a[2]), o, len);
-    io_status(k, a[1], NC_STATUS_SUCCESS, len);
+    memcpy(nc_vm_host(k->vm, buf), o, len);
+    io_status(k, iosb, NC_STATUS_SUCCESS, len);
     return NC_STATUS_SUCCESS;
+}
+
+/* NtQueryInformationFile(FileHandle, IoStatusBlock, FileInformation, Length, FileInformationClass) */
+static uint64_t NtQueryInformationFile(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    NcFile *nf = file_of(k, a[0]);
+    if (!nf) {
+        return NC_STATUS_INVALID_HANDLE;
+    }
+    return query_file_info(k, nf, a[1], a[2], a[3], a[4], NULL);
 }
 
 /* NtSetInformationFile(FileHandle, IoStatusBlock, FileInformation, Length, FileInformationClass) */
@@ -2004,6 +2031,141 @@ static uint64_t IoQueryVolumeInformation(NcKernel *k, NcFrame *f, const uint32_t
         nc_vm_wr32(k->vm, a[4], len);
     }
     return st;
+}
+
+/* IoQueryFileInformation(FileObject, FileInformationClass, Length,
+ * FileInformation, ReturnedLength): a query on the object's own handle. */
+static uint64_t IoQueryFileInformation(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0] || nc_rd16(nc_vm_host(k->vm, a[0])) != 5) { /* IO_TYPE_FILE */
+        return 0xC0000008u;
+    }
+    const uint32_t i = nc_vm_rd32(k->vm, a[0] + FO_INDEX);
+    if (i >= MAX_FILES || !g_files[i].used) {
+        return 0xC0000008u;
+    }
+    /* The class's answer goes in FileInformation, its size in ReturnedLength
+     * (the object is already open, so there is no IoStatusBlock here). */
+    uint32_t len = 0;
+    const uint32_t st = query_file_info(k, &g_files[i], 0, a[3], a[2], a[1], &len);
+    if (st == NC_STATUS_SUCCESS && a[4]) {
+        nc_vm_wr32(k->vm, a[4], len);
+    }
+    return st;
+}
+
+/* ----------------------------------------------------------- share access */
+/* FILE_SHARE_READ/WRITE/DELETE in DesiredShareAccess, and the access a caller
+ * wants in DesiredAccess (including the generic bits). SHARE_ACCESS is the
+ * seven-byte structure the Xbox keeps by each open file: OpenCount,
+ * Readers/Writers/Deleters (who opened for that access), SharedRead/Write/
+ * Delete (who allows another opener to). */
+#define STATUS_SHARING_VIOLATION 0xC0000043u
+
+static uint32_t access_bits(uint32_t desired)
+{
+    uint32_t b = 0;
+    if (desired & (0x00000001u | 0x00000020u)) {
+        b |= 1; /* FILE_READ_DATA | FILE_EXECUTE */
+    }
+    if (desired & (0x00000002u | 0x00000004u)) {
+        b |= 2; /* FILE_WRITE_DATA | FILE_APPEND_DATA */
+    }
+    if (desired & 0x00010000u) {
+        b |= 4; /* DELETE */
+    }
+    if (desired & 0x80000000u) { /* GENERIC_READ */
+        b |= 1;
+    }
+    if (desired & 0x40000000u) { /* GENERIC_WRITE */
+        b |= 2;
+    }
+    if (desired & 0x10000000u) { /* GENERIC_ALL */
+        b |= 7;
+    }
+    return b;
+}
+
+/* IoCheckShareAccess(DesiredAccess, DesiredShareAccess, FileObject,
+ * ShareAccess, Update) */
+static uint64_t IoCheckShareAccess(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[3]) {
+        return NC_STATUS_INVALID_PARAMETER;
+    }
+    uint8_t *s = nc_vm_host(k->vm, a[3]);
+    const uint32_t want = access_bits(a[0]), share = access_bits(a[1]);
+    if (s[0]) {
+        if ((want & 1) && s[4] < s[0]) {
+            return STATUS_SHARING_VIOLATION;
+        }
+        if ((want & 2) && s[5] < s[0]) {
+            return STATUS_SHARING_VIOLATION;
+        }
+        if ((want & 4) && s[6] < s[0]) {
+            return STATUS_SHARING_VIOLATION;
+        }
+    }
+    if (a[4]) {
+        s[0]++;
+        if (want & 1) {
+            s[1]++;
+        }
+        if (want & 2) {
+            s[2]++;
+        }
+        if (want & 4) {
+            s[3]++;
+        }
+        if (share & 1) {
+            s[4]++;
+        }
+        if (share & 2) {
+            s[5]++;
+        }
+        if (share & 4) {
+            s[6]++;
+        }
+    }
+    return NC_STATUS_SUCCESS;
+}
+
+/* IoSetShareAccess(DesiredAccess, DesiredShareAccess, FileObject, ShareAccess) */
+static uint64_t IoSetShareAccess(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[3]) {
+        return 0;
+    }
+    uint8_t *s = nc_vm_host(k->vm, a[3]);
+    const uint32_t want = access_bits(a[0]), share = access_bits(a[1]);
+    memset(s, 0, 7); /* OpenCount, Readers, Writers, Deleters, Shared* */
+    s[0] = 1;
+    s[1] = (want & 1) != 0;
+    s[2] = (want & 2) != 0;
+    s[3] = (want & 4) != 0;
+    s[4] = (share & 1) != 0;
+    s[5] = (share & 2) != 0;
+    s[6] = (share & 4) != 0;
+    return 0;
+}
+
+/* IoRemoveShareAccess(FileObject, ShareAccess) */
+static uint64_t IoRemoveShareAccess(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[1]) {
+        return 0;
+    }
+    uint8_t *s = nc_vm_host(k->vm, a[1]);
+    if (s[0]) {
+        s[0]--;
+        s[1] = s[1] ? s[1] - 1 : 0;
+        s[2] = s[2] ? s[2] - 1 : 0;
+        s[3] = s[3] ? s[3] - 1 : 0;
+        s[4] = s[4] ? s[4] - 1 : 0;
+        s[5] = s[5] ? s[5] - 1 : 0;
+        s[6] = s[6] ? s[6] - 1 : 0;
+    }
+    return 0;
 }
 
 /* ------------------------------------------------------------ directories */
@@ -2414,6 +2576,15 @@ static uint64_t IoDismountVolumeByName(NcKernel *k, NcFrame *f, const uint32_t *
     return NC_STATUS_SUCCESS;
 }
 
+/* IoDismountVolume(DeviceObject): the object form of the same. The built-in
+ * disc and hard disk are opened through Nt*File, so there is no mounted-volume
+ * state to tear down; a title's own device gets the success its driver expects. */
+static uint64_t IoDismountVolume(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    nc_log("hakuX-native-io", "dismount device %08x", a[0]);
+    return NC_STATUS_SUCCESS;
+}
+
 /* NtOpenSymbolicLinkObject(LinkHandle, ObjectAttributes) */
 static uint64_t NtOpenSymbolicLinkObject(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
@@ -2527,6 +2698,383 @@ static uint64_t NtQueryDirectoryObject(NcKernel *k, NcFrame *f, const uint32_t *
         return NC_STATUS_SUCCESS;
     }
     return STATUS_NO_MORE_ENTRIES;
+}
+
+/* ------------------------------------------------- IRPs and driver I/O */
+/*
+ * The Xbox kernel's IRP and device-queue layout (nxdk/Cxbx, CC0/GPL): the
+ * packet has 0x4C bytes, then StackSize * 0x18 IO_STACK_LOCATIONs. A driver
+ * object holds DriverStartIo at +0, DriverDeleteDevice at +4 and its 14
+ * MajorFunction dispatch pointers at +0x0C. Built IRPs are freed when the
+ * driver completes them (IoFreeIrp and ExFreePool understand the same pool
+ * header), which is what IoSynchronousFsdRequest relies on.
+ *
+ * Driver dispatch and StartIo are guest routines: they run as a kernel
+ * callout, so the routine's EAX is the result the caller sees. State changes
+ * have to happen before the callout — control resumes at the caller's
+ * return address, not after it.
+ */
+#define IO_TYPE_IRP          6u
+#define IRP_BASE             0x4Cu
+#define IRP_STACK            0x18u
+#define IRP_FLAGS            0x04u
+#define IRP_IOSB             0x10u
+#define IRP_STACK_COUNT      0x18u
+#define IRP_LOCATION         0x19u
+#define IRP_USER_IOSB        0x1Cu
+#define IRP_USER_EVENT       0x20u
+#define IRP_USER_BUFFER      0x30u
+#define IRP_QUEUE_LINK       0x3Cu
+#define IRP_QUEUE_KEY        0x44u /* overlaps Tail.Overlay.CurrentStackLocation */
+#define IRP_QUEUE_INSERTED   0x48u
+#define IRP_SYNC_API         0x01u
+#define IRP_FREE_ON_COMPLETE 0x02u
+#define IRP_COMPLETED        0x04u
+#define IRP_MUST_COMPLETE    0x08u
+#define IRP_MJ_MAXIMUM       13u
+#define DO_START_IO          0x00u
+#define DO_MAJOR_FUNCTION    0x0Cu
+#define KT_IRP_LIST          0x134u
+
+static uint32_t irp_alloc(NcKernel *k, unsigned stack_size)
+{
+    if (!stack_size || stack_size > 32) {
+        return 0;
+    }
+    const uint32_t size = IRP_BASE + stack_size * IRP_STACK;
+    const uint32_t hdr = nc_pool_alloc(k, size + 16);
+    if (!hdr) {
+        return 0;
+    }
+    nc_vm_wr32(k->vm, hdr, size); /* the header ExFreePool expects */
+    const uint32_t irp = hdr + 16;
+    memset(nc_vm_host(k->vm, irp), 0, size);
+    uint8_t *p = nc_vm_host(k->vm, irp);
+    *(uint16_t *)p = IO_TYPE_IRP;
+    *(uint16_t *)(p + 2) = (uint16_t)size;
+    p[IRP_STACK_COUNT] = (uint8_t)stack_size;
+    nc_vm_wr32(k->vm, irp + IRP_QUEUE_KEY, irp + IRP_BASE);
+    return irp;
+}
+
+static void irp_free(NcKernel *k, uint32_t irp)
+{
+    if (!irp) {
+        return;
+    }
+    const uint32_t hdr = irp - 16, size = nc_vm_rd32(k->vm, hdr);
+    if (size) {
+        nc_pool_free(k, hdr, size + 16);
+    }
+}
+
+/* Where the driver is in the packet: recomputed, since a queued IRP's Tail
+ * overlay holds its sort key instead of the stack-location pointer. */
+static uint32_t irp_stack(NcKernel *k, uint32_t irp)
+{
+    const uint8_t loc = *(const uint8_t *)nc_vm_host(k->vm, irp + IRP_LOCATION);
+    const uint8_t count = *(const uint8_t *)nc_vm_host(k->vm, irp + IRP_STACK_COUNT);
+    return irp + IRP_BASE + (loc < count ? loc : (count ? count - 1 : 0)) * IRP_STACK;
+}
+
+static uint32_t irp_build(NcKernel *k, uint32_t dev, uint32_t flags)
+{
+    const uint8_t stack_size = dev ? *(const uint8_t *)nc_vm_host(k->vm, dev + 0x1E) : 1;
+    const uint32_t irp = irp_alloc(k, stack_size ? stack_size : 1);
+    if (irp) {
+        nc_vm_wr32(k->vm, irp + IRP_FLAGS, flags);
+    }
+    return irp;
+}
+
+/* Read/write (and the simple control) parameters of a built IRP. */
+static void irp_set_request(NcKernel *k, uint32_t irp, uint32_t major, uint32_t buffer, uint32_t len,
+                            uint32_t offset_va)
+{
+    uint8_t *p = nc_vm_host(k->vm, irp + IRP_BASE);
+    memset(p, 0, IRP_STACK);
+    p[0] = (uint8_t)major;
+    nc_wr32(p + 0x04, len);
+    uint64_t off = 0;
+    if (offset_va) {
+        off = (uint64_t)nc_vm_rd32(k->vm, offset_va) | ((uint64_t)nc_vm_rd32(k->vm, offset_va + 4) << 32);
+    }
+    put64(p + 0x0C, off);
+    nc_vm_wr32(k->vm, irp + IRP_USER_BUFFER, buffer);
+}
+
+/* An IRP finished: its own status, the caller's IoStatusBlock and event, and
+ * a completion with the must-complete bit set even without a driver. */
+static uint32_t irp_complete(NcKernel *k, uint32_t irp, uint32_t status, uint32_t info)
+{
+    if (!irp) {
+        return status;
+    }
+    uint32_t flags = nc_vm_rd32(k->vm, irp + IRP_FLAGS);
+    if (flags & IRP_COMPLETED) {
+        return status;
+    }
+    nc_vm_wr32(k->vm, irp + IRP_FLAGS, flags | IRP_COMPLETED);
+    nc_vm_wr32(k->vm, irp + IRP_IOSB, status);
+    nc_vm_wr32(k->vm, irp + IRP_IOSB + 4, info);
+    const uint32_t iosb = nc_vm_rd32(k->vm, irp + IRP_USER_IOSB);
+    if (iosb) {
+        io_status(k, iosb, status, info);
+    }
+    const uint32_t event = nc_vm_rd32(k->vm, irp + IRP_USER_EVENT);
+    if (event) {
+        nc_ke_set_event(k, event);
+    }
+    uint8_t *sl = nc_vm_host(k->vm, irp_stack(k, irp));
+    sl[3] |= 0x01u; /* SL_PENDING_RETURNED */
+    if (flags & IRP_FREE_ON_COMPLETE) {
+        irp_free(k, irp);
+    }
+    return status;
+}
+
+/* Calls the dispatch routine, if the device's driver has one. */
+static uint32_t irp_dispatch(NcKernel *k, NcFrame *f, uint32_t dev, uint32_t irp)
+{
+    const uint32_t drv = nc_vm_rd32(k->vm, dev + 0x08);
+    const uint8_t major = *(const uint8_t *)nc_vm_host(k->vm, irp_stack(k, irp));
+    const uint32_t routine = drv && major <= IRP_MJ_MAXIMUM
+                                 ? nc_vm_rd32(k->vm, drv + DO_MAJOR_FUNCTION + 4u * major)
+                                 : 0;
+    if (!routine) {
+        return irp_complete(k, irp, STATUS_INVALID_DEVICE_REQUEST, 0);
+    }
+    nc_vm_wr32(k->vm, dev + 0x10, irp); /* DEVICE_OBJECT.CurrentIrp */
+    const uint32_t args[2] = {dev, irp};
+    nc_kernel_callout(k, f, routine, args, 2);
+    return NC_STATUS_SUCCESS; /* the guest routine's EAX is the result */
+}
+
+/* DEVICE_OBJECT.DeviceQueue (+0x28): Busy at +0x2B, a LIST_ENTRY at +0x2C. */
+static void device_queue_insert(NcKernel *k, uint32_t dev, uint32_t irp, uint32_t key)
+{
+    const uint32_t head = dev + 0x2C;
+    const uint32_t last = nc_vm_rd32(k->vm, head + 4);
+    nc_vm_wr32(k->vm, irp + IRP_QUEUE_LINK, head);
+    nc_vm_wr32(k->vm, irp + IRP_QUEUE_LINK + 4, last);
+    nc_vm_wr32(k->vm, last + 4, irp);
+    nc_vm_wr32(k->vm, head + 4, irp);
+    nc_vm_wr32(k->vm, irp + IRP_QUEUE_KEY, key);
+    nc_vm_wr32(k->vm, irp + IRP_QUEUE_INSERTED, 1);
+}
+
+static uint32_t device_queue_remove(NcKernel *k, uint32_t dev, uint32_t key, bool by_key)
+{
+    const uint32_t head = dev + 0x2C;
+    for (uint32_t irp = nc_vm_rd32(k->vm, head); irp && irp != head; irp = nc_vm_rd32(k->vm, irp)) {
+        if (by_key && nc_vm_rd32(k->vm, irp + IRP_QUEUE_KEY) != key) {
+            continue;
+        }
+        const uint32_t next = nc_vm_rd32(k->vm, irp), prev = nc_vm_rd32(k->vm, irp + 4);
+        nc_vm_wr32(k->vm, prev + 4, next);
+        nc_vm_wr32(k->vm, next, prev);
+        nc_vm_wr32(k->vm, irp + IRP_QUEUE_LINK, 0);
+        nc_vm_wr32(k->vm, irp + IRP_QUEUE_LINK + 4, 0);
+        nc_vm_wr32(k->vm, irp + IRP_QUEUE_INSERTED, 0);
+        nc_vm_wr32(k->vm, irp + IRP_QUEUE_KEY, irp + IRP_BASE);
+        return irp;
+    }
+    return 0;
+}
+
+static uint32_t device_start_io(NcKernel *k, NcFrame *f, uint32_t dev, uint32_t irp)
+{
+    const uint32_t drv = nc_vm_rd32(k->vm, dev + 0x08);
+    const uint32_t routine = drv ? nc_vm_rd32(k->vm, drv + DO_START_IO) : 0;
+    nc_vm_wr32(k->vm, dev + 0x10, irp);
+    if (!routine) {
+        *(uint8_t *)nc_vm_host(k->vm, dev + 0x2B) = 0;
+        return irp_complete(k, irp, STATUS_INVALID_DEVICE_REQUEST, 0);
+    }
+    *(uint8_t *)nc_vm_host(k->vm, dev + 0x2B) = 1;
+    const uint32_t args[2] = {dev, irp};
+    nc_kernel_callout(k, f, routine, args, 2);
+    return NC_STATUS_SUCCESS;
+}
+
+static uint32_t device_start_next(NcKernel *k, NcFrame *f, uint32_t dev, uint32_t key, bool by_key)
+{
+    const uint32_t irp = device_queue_remove(k, dev, key, by_key);
+    if (!irp) {
+        *(uint8_t *)nc_vm_host(k->vm, dev + 0x2B) = 0;
+        return NC_STATUS_SUCCESS;
+    }
+    return device_start_io(k, f, dev, irp);
+}
+
+/* IoAllocateIrp(StackSize) */
+static uint64_t IoAllocateIrp(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return irp_alloc(k, a[0]);
+}
+
+/* IoInitializeIrp(Irp, PacketSize, StackSize) */
+static uint64_t IoInitializeIrp(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0]) {
+        return 0;
+    }
+    const uint32_t size = a[1] < IRP_BASE + 32u * IRP_STACK ? a[1] : IRP_BASE + 32u * IRP_STACK;
+    if (size < IRP_BASE) {
+        return 0;
+    }
+    memset(nc_vm_host(k->vm, a[0]), 0, size);
+    uint8_t *p = nc_vm_host(k->vm, a[0]);
+    *(uint16_t *)p = IO_TYPE_IRP;
+    *(uint16_t *)(p + 2) = (uint16_t)size;
+    p[IRP_STACK_COUNT] = (uint8_t)(a[2] ? a[2] : 1);
+    nc_vm_wr32(k->vm, a[0] + IRP_QUEUE_KEY, a[0] + IRP_BASE);
+    return 0;
+}
+
+/* IoFreeIrp(Irp) */
+static uint64_t IoFreeIrp(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    irp_free(k, a[0]);
+    return 0;
+}
+
+/* IoBuildSynchronousFsdRequest(MajorFunction, DeviceObject, Buffer, Length,
+ * StartingOffset, Event, IoStatusBlock) */
+static uint64_t IoBuildSynchronousFsdRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t irp = irp_build(k, a[1], IRP_SYNC_API | IRP_FREE_ON_COMPLETE);
+    if (irp) {
+        irp_set_request(k, irp, a[0], a[2], a[3], a[4]);
+        nc_vm_wr32(k->vm, irp + IRP_USER_EVENT, a[5]);
+        nc_vm_wr32(k->vm, irp + IRP_USER_IOSB, a[6]);
+    }
+    return irp;
+}
+
+/* IoBuildAsynchronousFsdRequest(MajorFunction, DeviceObject, Buffer, Length,
+ * StartingOffset, IoStatusBlock) */
+static uint64_t IoBuildAsynchronousFsdRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t irp = irp_build(k, a[1], 0);
+    if (irp) {
+        irp_set_request(k, irp, a[0], a[2], a[3], a[4]);
+        nc_vm_wr32(k->vm, irp + IRP_USER_IOSB, a[5]);
+    }
+    return irp;
+}
+
+/* IoBuildDeviceIoControlRequest(IoControlCode, DeviceObject, InputBuffer,
+ * InputLength, OutputBuffer, OutputLength, Internal, Event, IoStatusBlock) */
+static uint64_t IoBuildDeviceIoControlRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t irp = irp_build(k, a[1], IRP_SYNC_API | IRP_FREE_ON_COMPLETE);
+    if (!irp) {
+        return 0;
+    }
+    uint8_t *p = nc_vm_host(k->vm, irp + IRP_BASE);
+    memset(p, 0, IRP_STACK);
+    p[0] = a[6] ? 0x0Bu : 0x0Eu; /* INTERNAL_DEVICE_CONTROL / DEVICE_CONTROL */
+    nc_wr32(p + 0x04, a[5]);     /* OutputBufferLength */
+    nc_wr32(p + 0x08, a[3]);     /* InputBufferLength */
+    nc_wr32(p + 0x0C, a[0]);     /* IoControlCode */
+    nc_wr32(p + 0x10, a[2]);     /* Type3InputBuffer */
+    nc_vm_wr32(k->vm, irp + IRP_USER_BUFFER, a[4]);
+    nc_vm_wr32(k->vm, irp + IRP_USER_EVENT, a[7]);
+    nc_vm_wr32(k->vm, irp + IRP_USER_IOSB, a[8]);
+    return irp;
+}
+
+/* IofCallDriver(DeviceObject, Irp): fastcall, ECX/EDX. */
+static uint64_t IofCallDriver(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0] || !a[1]) {
+        return STATUS_INVALID_DEVICE_REQUEST;
+    }
+    return irp_dispatch(k, f, a[0], a[1]);
+}
+
+/* IofCompleteRequest(Irp, PriorityBoost): fastcall, ECX/EDX. */
+static uint64_t IofCompleteRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t st = nc_vm_rd32(k->vm, a[0] + IRP_IOSB);
+    const uint32_t info = nc_vm_rd32(k->vm, a[0] + IRP_IOSB + 4);
+    return irp_complete(k, a[0], st, info);
+}
+
+/* IoStartPacket(DeviceObject, Irp, Key) */
+static uint64_t IoStartPacket(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0] || !a[1]) {
+        return 0;
+    }
+    if (*(const uint8_t *)nc_vm_host(k->vm, a[0] + 0x2B)) {
+        device_queue_insert(k, a[0], a[1], a[2] ? nc_vm_rd32(k->vm, a[2]) : 0);
+        return 0;
+    }
+    return device_start_io(k, f, a[0], a[1]);
+}
+
+/* IoStartNextPacket(DeviceObject) / IoStartNextPacketByKey(DeviceObject, Key) */
+static uint64_t IoStartNextPacket(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return a[0] ? device_start_next(k, f, a[0], 0, false) : 0;
+}
+
+static uint64_t IoStartNextPacketByKey(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return a[0] ? device_start_next(k, f, a[0], a[1], true) : 0;
+}
+
+/* IoInvalidDeviceRequest(DeviceObject, Irp) */
+static uint64_t IoInvalidDeviceRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return irp_complete(k, a[1], STATUS_INVALID_DEVICE_REQUEST, 0);
+}
+
+/* IoMarkIrpMustComplete(Irp): void; the completion flag is what we keep. */
+static uint64_t IoMarkIrpMustComplete(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0]) {
+        nc_vm_wr32(k->vm, a[0] + IRP_FLAGS,
+                   nc_vm_rd32(k->vm, a[0] + IRP_FLAGS) | IRP_MUST_COMPLETE);
+    }
+    return 0;
+}
+
+/* IoQueueThreadIrp(Irp): links a pending IRP into the thread's IrpList. */
+static uint64_t IoQueueThreadIrp(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    NcThread *t = k->current;
+    if (!a[0] || !t || !t->ethread) {
+        return 0;
+    }
+    const uint32_t head = t->ethread + KT_IRP_LIST;
+    uint32_t last = nc_vm_rd32(k->vm, head + 4);
+    /* A thread we created hasn't an initialized IrpList (nothing else uses
+     * it): make an empty head rather than trusting guest stack garbage. */
+    if (nc_vm_rd32(k->vm, head) == 0 || nc_vm_phys(k->vm, last) == UINT32_MAX) {
+        nc_vm_wr32(k->vm, head, head);
+        nc_vm_wr32(k->vm, head + 4, head);
+        last = head;
+    }
+    nc_vm_wr32(k->vm, a[0] + 0x08, head);
+    nc_vm_wr32(k->vm, a[0] + 0x0C, last);
+    nc_vm_wr32(k->vm, last + 4, a[0]);
+    nc_vm_wr32(k->vm, head + 4, a[0]);
+    return 0;
+}
+
+/* IoSynchronousFsdRequest(MajorFunction, DeviceObject, Buffer, Length,
+ * StartingOffset): the caller waits for the dispatch routine's completion. */
+static uint64_t IoSynchronousFsdRequest(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t irp = irp_build(k, a[1], IRP_SYNC_API | IRP_FREE_ON_COMPLETE);
+    if (!irp) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    irp_set_request(k, irp, a[0], a[2], a[3], a[4]);
+    return irp_dispatch(k, f, a[1], irp);
 }
 
 /* ------------------------------------------------------- device objects */
@@ -2706,9 +3254,14 @@ void nc_io_register(NcKernel *k)
 
     nc_kernel_impl(k, "NtCreateFile", NtCreateFile);
     nc_kernel_impl(k, "NtOpenFile", NtOpenFile);
+    nc_kernel_impl(k, "IoCreateFile", IoCreateFile);
     nc_kernel_impl(k, "NtReadFile", NtReadFile);
     nc_kernel_impl(k, "NtWriteFile", NtWriteFile);
     nc_kernel_impl(k, "NtQueryInformationFile", NtQueryInformationFile);
+    nc_kernel_impl(k, "IoQueryFileInformation", IoQueryFileInformation);
+    nc_kernel_impl(k, "IoCheckShareAccess", IoCheckShareAccess);
+    nc_kernel_impl(k, "IoSetShareAccess", IoSetShareAccess);
+    nc_kernel_impl(k, "IoRemoveShareAccess", IoRemoveShareAccess);
     nc_kernel_impl(k, "NtSetInformationFile", NtSetInformationFile);
     nc_kernel_impl(k, "NtQueryVolumeInformationFile", NtQueryVolumeInformationFile);
     nc_kernel_impl(k, "NtQueryDirectoryFile", NtQueryDirectoryFile);
@@ -2719,9 +3272,25 @@ void nc_io_register(NcKernel *k)
     nc_kernel_impl(k, "NtFsControlFile", NtControlFile);
     nc_kernel_impl(k, "NtDeviceIoControlFile", NtControlFile);
     nc_kernel_impl(k, "IoSynchronousDeviceIoControlRequest", IoSynchronousDeviceIoControlRequest);
+    nc_kernel_impl(k, "IoAllocateIrp", IoAllocateIrp);
+    nc_kernel_impl(k, "IoInitializeIrp", IoInitializeIrp);
+    nc_kernel_impl(k, "IoFreeIrp", IoFreeIrp);
+    nc_kernel_impl(k, "IoBuildSynchronousFsdRequest", IoBuildSynchronousFsdRequest);
+    nc_kernel_impl(k, "IoBuildAsynchronousFsdRequest", IoBuildAsynchronousFsdRequest);
+    nc_kernel_impl(k, "IoBuildDeviceIoControlRequest", IoBuildDeviceIoControlRequest);
+    nc_kernel_impl(k, "IofCallDriver", IofCallDriver);
+    nc_kernel_impl(k, "IofCompleteRequest", IofCompleteRequest);
+    nc_kernel_impl(k, "IoStartPacket", IoStartPacket);
+    nc_kernel_impl(k, "IoStartNextPacket", IoStartNextPacket);
+    nc_kernel_impl(k, "IoStartNextPacketByKey", IoStartNextPacketByKey);
+    nc_kernel_impl(k, "IoInvalidDeviceRequest", IoInvalidDeviceRequest);
+    nc_kernel_impl(k, "IoMarkIrpMustComplete", IoMarkIrpMustComplete);
+    nc_kernel_impl(k, "IoQueueThreadIrp", IoQueueThreadIrp);
+    nc_kernel_impl(k, "IoSynchronousFsdRequest", IoSynchronousFsdRequest);
     nc_kernel_impl(k, "IoCreateSymbolicLink", IoCreateSymbolicLink);
     nc_kernel_impl(k, "IoDeleteSymbolicLink", IoDeleteSymbolicLink);
     nc_kernel_impl(k, "IoDismountVolumeByName", IoDismountVolumeByName);
+    nc_kernel_impl(k, "IoDismountVolume", IoDismountVolume);
     nc_kernel_impl(k, "NtOpenSymbolicLinkObject", NtOpenSymbolicLinkObject);
     nc_kernel_impl(k, "NtQuerySymbolicLinkObject", NtQuerySymbolicLinkObject);
     nc_kernel_impl(k, "NtOpenDirectoryObject", NtOpenDirectoryObject);

@@ -744,6 +744,53 @@ static uint64_t MmFreeSystemMemory(NcKernel *k, NcFrame *f, const uint32_t *a)
     return pages;
 }
 
+/* MmDbgAllocateMemory(NumberOfBytes, Protect) -> zeroed debugger memory */
+static uint64_t MmDbgAllocateMemory(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t va = contig_alloc(k, a[0], 0, 0, NC_PAGE, caller_of(k, f), a[1]);
+    if (va) {
+        memset(nc_vm_host(k->vm, va), 0, nc_align_up(a[0], NC_PAGE));
+    }
+    return va;
+}
+
+/* MmDbgFreeMemory(BaseAddress, NumberOfBytes) -> pages freed */
+static uint64_t MmDbgFreeMemory(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    Contig *c = contig_at(a[0]);
+    const uint32_t pages = c ? c->size / NC_PAGE : nc_align_up(a[1], NC_PAGE) / NC_PAGE;
+    contig_free(k, a[0], caller_of(k, f));
+    return pages;
+}
+
+/* MmDbgQueryAvailablePages() -> free debugger pages */
+static uint64_t MmDbgQueryAvailablePages(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return nc_vm_free_bytes(k->vm) / NC_PAGE;
+}
+
+/* MmDbgWriteCheck(VirtualAddress, Opaque) -> the address if mapped. Guest
+ * memory has no per-page write protection here, so there is nothing to open:
+ * the physical page is recorded in Opaque for the release that follows. */
+static uint64_t MmDbgWriteCheck(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t pa = nc_vm_phys(k->vm, a[0]);
+    if (pa == UINT32_MAX) {
+        return 0;
+    }
+    if (a[1]) {
+        nc_vm_wr32(k->vm, a[1], pa);
+    }
+    return a[0];
+}
+
+/* MmDbgReleaseAddress(VirtualAddress, Opaque): the write check changed no
+ * protection, so there is nothing to put back (STUBS.md). */
+static uint64_t MmDbgReleaseAddress(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return 0;
+}
+
 /* MmQueryAllocationSize(BaseAddress) */
 static uint64_t MmQueryAllocationSize(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
@@ -1046,6 +1093,11 @@ void nc_mm_register(NcKernel *k)
     nc_kernel_impl(k, "MmFreeContiguousMemory", MmFreeContiguousMemory);
     nc_kernel_impl(k, "MmAllocateSystemMemory", MmAllocateSystemMemory);
     nc_kernel_impl(k, "MmFreeSystemMemory", MmFreeSystemMemory);
+    nc_kernel_impl(k, "MmDbgAllocateMemory", MmDbgAllocateMemory);
+    nc_kernel_impl(k, "MmDbgFreeMemory", MmDbgFreeMemory);
+    nc_kernel_impl(k, "MmDbgQueryAvailablePages", MmDbgQueryAvailablePages);
+    nc_kernel_impl(k, "MmDbgWriteCheck", MmDbgWriteCheck);
+    nc_kernel_impl(k, "MmDbgReleaseAddress", MmDbgReleaseAddress);
     nc_kernel_impl(k, "MmQueryAllocationSize", MmQueryAllocationSize);
     nc_kernel_impl(k, "MmGetPhysicalAddress", MmGetPhysicalAddress);
     nc_kernel_impl(k, "MmIsAddressValid", MmIsAddressValid);

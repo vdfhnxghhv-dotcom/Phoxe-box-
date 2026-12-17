@@ -30,6 +30,7 @@
 #define PCR_IRQL      0x24
 #define ISR_STACK     0x4000u
 #define ISR_PRIORITY  2000
+#define DISPATCH_LEVEL 2
 
 static uint8_t *irql(NcKernel *k)
 {
@@ -98,6 +99,44 @@ static uint64_t KeSynchronizeExecution(NcKernel *k, NcFrame *f, const uint32_t *
 {
     const uint8_t level = (uint8_t)nc_vm_rd32(k->vm, a[0] + KI_IRQL);
     nc_kernel_callout_at_irql(k, f, a[1], &a[2], 1, level > *irql(k) ? level : *irql(k));
+    return 0;
+}
+
+/* HalDisableSystemInterrupt(BusInterruptLevel): mask the line's delivery. */
+static uint64_t HalDisableSystemInterrupt(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0] < NC_IRQ_LINES) {
+        nc_irq_enable(a[0], false);
+    }
+    return 0;
+}
+
+/* HalEnableSystemInterrupt(BusInterruptLevel, InterruptMode): unmask a line
+ * that has a connected KINTERRUPT. The mode is already in the object. */
+static uint64_t HalEnableSystemInterrupt(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0] < NC_IRQ_LINES && k->irq_obj[a[0]]) {
+        nc_irq_enable(a[0], true);
+    }
+    return 0;
+}
+
+/* HalRequestSoftwareInterrupt(Irql): on the Xbox this raises the CPU to
+ * DISPATCH_LEVEL so queued DPCs run. The queue owns the pending flag; make
+ * the scheduler enter the kernel when there is work. */
+static uint64_t HalRequestSoftwareInterrupt(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0] >= DISPATCH_LEVEL && nc_dpc_pending()) {
+        k->resched = true;
+    }
+    return 0;
+}
+
+/* HalClearSoftwareInterrupt(Irql): drops a software request that was only a
+ * DPC dispatch hint. Already-queued DPCs are left to run, as on NT where the
+ * request and the DPC queue are separate. */
+static uint64_t HalClearSoftwareInterrupt(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
     return 0;
 }
 
@@ -292,6 +331,10 @@ void nc_intr_return(NcKernel *k)
 void nc_intr_register(NcKernel *k)
 {
     nc_kernel_impl(k, "HalGetInterruptVector", HalGetInterruptVector);
+    nc_kernel_impl(k, "HalDisableSystemInterrupt", HalDisableSystemInterrupt);
+    nc_kernel_impl(k, "HalEnableSystemInterrupt", HalEnableSystemInterrupt);
+    nc_kernel_impl(k, "HalRequestSoftwareInterrupt", HalRequestSoftwareInterrupt);
+    nc_kernel_impl(k, "HalClearSoftwareInterrupt", HalClearSoftwareInterrupt);
     nc_kernel_impl(k, "KeInitializeInterrupt", KeInitializeInterrupt);
     nc_kernel_impl(k, "KeConnectInterrupt", KeConnectInterrupt);
     nc_kernel_impl(k, "KeDisconnectInterrupt", KeDisconnectInterrupt);

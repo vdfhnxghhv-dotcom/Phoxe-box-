@@ -558,6 +558,57 @@ static uint64_t DbgBreakPoint(NcKernel *k, NcFrame *f, const uint32_t *a)
     return 0;
 }
 
+/* DbgBreakPointWithStatus(Status): int 3 with a code for the debugger. No
+ * debugger is attached, so it is recorded and the guest goes on. */
+static uint64_t DbgBreakPointWithStatus(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    nc_log("hakuX-native-dbg", "DbgBreakPointWithStatus %08x from %08x", a[0],
+           nc_vm_rd32(k->vm, nc_frame_gpr(f, NC_ESP)));
+    return 0;
+}
+
+/* The ANSI_STRING (PSTRING) a debugger call names: Length +0, Buffer +4. */
+static const char *dbg_string(NcKernel *k, uint32_t va, char *buf, size_t cap)
+{
+    if (!va || cap < 2) {
+        return "";
+    }
+    const uint16_t len = *(const uint16_t *)nc_vm_host(k->vm, va);
+    const uint32_t str = nc_vm_rd32(k->vm, va + 4);
+    const size_t n = len + 1 < cap ? (size_t)len + 1 : cap - 1;
+    return str ? guest_str(k, str, buf, n) : "";
+}
+
+/* DbgLoadImageSymbols(Name, ImageBase, ProcessId) and its inverse: only a
+ * kernel debugger consumes these; the log keeps the image's identity. */
+static uint64_t DbgLoadImageSymbols(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    char name[256];
+    nc_log("hakuX-native-dbg", "load symbols %s at %08x (process %08x)", dbg_string(k, a[0], name, sizeof(name)),
+           a[1], a[2]);
+    return 0;
+}
+
+static uint64_t DbgUnLoadImageSymbols(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    char name[256];
+    nc_log("hakuX-native-dbg", "unload symbols %s at %08x (process %08x)", dbg_string(k, a[0], name, sizeof(name)),
+           a[1], a[2]);
+    return 0;
+}
+
+/* DbgPrompt(Prompt, Response, MaximumResponseLength): with no debugger to
+ * answer, the kernel gives back an empty response. */
+static uint64_t DbgPrompt(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    char prompt[256];
+    nc_log("hakuX-native-dbg", "prompt: %s", guest_str(k, a[0], prompt, sizeof(prompt)));
+    if (a[1] && a[2]) {
+        *(char *)nc_vm_host(k->vm, a[1]) = 0;
+    }
+    return 0;
+}
+
 /* ------------------------------------------------------------- HAL, AV */
 
 static uint32_t g_av_saved;
@@ -906,6 +957,21 @@ static uint64_t KeBugCheck(NcKernel *k, NcFrame *f, const uint32_t *a)
     return 0;
 }
 
+/* KeBugCheckEx(Code, P1, P2, P3, P4): the five values the Xbox leaves in
+ * KiBugCheckData, then a stop with the code and parameters in the log. */
+static uint64_t KeBugCheckEx(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t d = data_va(k, "KiBugCheckData");
+    if (d) {
+        for (unsigned i = 0; i < 5; i++) {
+            nc_vm_wr32(k->vm, d + 4 * i, a[i]);
+        }
+    }
+    nc_kernel_request_stop(k, f, "KeBugCheckEx(%08x, %08x, %08x, %08x, %08x) from %08x", a[0], a[1], a[2],
+                           a[3], a[4], nc_vm_rd32(k->vm, nc_frame_gpr(f, NC_ESP)));
+    return 0;
+}
+
 /* ----------------------------------------------------------- DPC objects */
 
 /* KDPC: Type 0x00, Inserted 0x02, DpcListEntry 0x04, DeferredRoutine 0x0C, DeferredContext 0x10,
@@ -1041,6 +1107,10 @@ void nc_ex_register(NcKernel *k)
     nc_kernel_impl(k, "ObfDereferenceObject", ObfDereferenceObject);
     nc_kernel_impl(k, "DbgPrint", DbgPrint);
     nc_kernel_impl(k, "DbgBreakPoint", DbgBreakPoint);
+    nc_kernel_impl(k, "DbgBreakPointWithStatus", DbgBreakPointWithStatus);
+    nc_kernel_impl(k, "DbgLoadImageSymbols", DbgLoadImageSymbols);
+    nc_kernel_impl(k, "DbgUnLoadImageSymbols", DbgUnLoadImageSymbols);
+    nc_kernel_impl(k, "DbgPrompt", DbgPrompt);
     nc_kernel_impl(k, "AvGetSavedDataAddress", AvGetSavedDataAddress);
     nc_kernel_impl(k, "AvSetSavedDataAddress", AvSetSavedDataAddress);
     nc_kernel_impl(k, "AvSendTVEncoderOption", AvSendTVEncoderOption);
@@ -1057,9 +1127,11 @@ void nc_ex_register(NcKernel *k)
     nc_kernel_impl(k, "HalWriteSMBusValue", HalNothing);
     nc_kernel_impl(k, "FscGetCacheSize", FscGetCacheSize);
     nc_kernel_impl(k, "FscSetCacheSize", HalNothing);
+    nc_kernel_impl(k, "FscInvalidateIdleBlocks", HalNothing);
     nc_kernel_impl(k, "PhyGetLinkState", PhyGetLinkState);
     nc_kernel_impl(k, "PhyInitialize", HalNothing);     /* STATUS_SUCCESS: the PHY is ready (nvnet.c) */
     nc_kernel_impl(k, "KeBugCheck", KeBugCheck);
+    nc_kernel_impl(k, "KeBugCheckEx", KeBugCheckEx);
     nc_kernel_impl(k, "KeStallExecutionProcessor", KeStallExecutionProcessor);
     nc_kernel_impl(k, "KeSaveFloatingPointState", KeFloatingPointState);
     nc_kernel_impl(k, "KeRestoreFloatingPointState", KeFloatingPointState);

@@ -616,6 +616,35 @@ void nc_ps_terminate_current(NcKernel *k, uint32_t status)
     k->resched = true;
 }
 
+/* PsCreateSystemThread(ThreadHandle, ThreadId, StartRoutine, StartContext,
+ *   DebuggerThread): the default-stack form of PsCreateSystemThreadEx. The
+ * debugger flag has no separate thread class here. */
+static uint64_t PsCreateSystemThread(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    NcThread *t = thread_create(k, 0, 0, 0);
+    if (!t) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    nc_vm_wr32(k->vm, t->ethread + ET_START_ADDRESS, a[2]);
+    const uint32_t esp = t->frame_top - 16 - 8;
+    nc_vm_wr32(k->vm, esp, k->thread_return_va);
+    nc_vm_wr32(k->vm, esp + 4, a[3]);
+    nc_context_init(k->cpu, &t->ctx, a[2], esp);
+
+    const uint32_t h = nc_ob_handle(k, t->ethread, NC_OB_THREAD);
+    if (a[0]) {
+        nc_vm_wr32(k->vm, a[0], h);
+    }
+    if (a[1]) {
+        nc_vm_wr32(k->vm, a[1], t->id);
+    }
+    t->state = NC_T_READY;
+    t->suspend = 0;
+    nc_log("hakuX-native", "ps: system thread %u created: start %08x, stack %08x-%08x%s", t->id, a[2],
+           t->stack_limit, t->stack_base, a[4] ? " (debugger)" : "");
+    return NC_STATUS_SUCCESS;
+}
+
 /* PsCreateSystemThreadEx(ThreadHandle, ThreadExtensionSize, KernelStackSize, TlsDataSize,
  *   ThreadId, StartRoutine, StartContext, CreateSuspended, DebuggerThread, SystemRoutine).
  * TLS data sits at the top of the stack. With a SystemRoutine the thread starts in
@@ -754,8 +783,34 @@ static uint64_t PsTerminateSystemThread(NcKernel *k, NcFrame *f, const uint32_t 
     return 0;
 }
 
+/* PsQueryStatistics(ProcessStatistics): PS_STATISTICS { Length, ThreadCount,
+ * HandleCount }. The Xbox has one process, so this is the whole kernel. */
+static uint64_t PsQueryStatistics(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0]) {
+        return NC_STATUS_INVALID_PARAMETER;
+    }
+    uint32_t threads = 0, handles = 0;
+    for (unsigned i = 0; i < NC_MAX_THREADS; i++) {
+        if (k->threads[i].state != NC_T_FREE) {
+            threads++;
+        }
+    }
+    for (unsigned i = 1; i < NC_MAX_HANDLES; i++) {
+        if (k->handle_table[i].object) {
+            handles++;
+        }
+    }
+    nc_vm_wr32(k->vm, a[0], 12);
+    nc_vm_wr32(k->vm, a[0] + 4, threads);
+    nc_vm_wr32(k->vm, a[0] + 8, handles);
+    return NC_STATUS_SUCCESS;
+}
+
 void nc_ps_register(NcKernel *k)
 {
+    nc_kernel_impl(k, "PsCreateSystemThread", PsCreateSystemThread);
+    nc_kernel_impl(k, "PsQueryStatistics", PsQueryStatistics);
     nc_kernel_impl(k, "PsCreateSystemThreadEx", PsCreateSystemThreadEx);
     nc_kernel_impl(k, "PsTerminateSystemThread", PsTerminateSystemThread);
     nc_kernel_impl(k, "NtSuspendThread", NtSuspendThread);

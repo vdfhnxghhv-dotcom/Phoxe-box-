@@ -313,6 +313,34 @@ static uint64_t RtlUnwind(NcKernel *k, NcFrame *f, const uint32_t *a)
     return 0;
 }
 
+/* ExRaiseException(ExceptionRecord): a first-chance raise of a record the
+ * caller built. ExRaiseStatus(Status) builds the record on the caller's
+ * stack (below the kernel call's frame) and raises it the same way. */
+static uint64_t ExRaiseException(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (!a[0]) {
+        return 0;
+    }
+    return RtlRaiseException(k, f, a);
+}
+
+static uint64_t ExRaiseStatus(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t esp = nc_frame_gpr(f, NC_ESP), rec = esp - ER_SIZE - 16;
+    memset(nc_vm_host(k->vm, rec), 0, ER_SIZE);
+    wr(k, rec + ER_CODE, a[0]);
+    wr(k, rec + ER_FLAGS, EXCEPTION_NONCONTINUABLE);
+    wr(k, rec + ER_ADDRESS, rd(k, esp));
+    const uint32_t args[1] = {rec};
+    return RtlRaiseException(k, f, args);
+}
+
+/* RtlRaiseStatus(Status): the runtime library's name for the same. */
+static uint64_t RtlRaiseStatus(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return ExRaiseStatus(k, f, a);
+}
+
 /* A handler returned to the SEH-return stub with its disposition in EAX. */
 static void handler_returned(NcKernel *k, NcFrame *f)
 {
@@ -404,4 +432,7 @@ void nc_seh_register(NcKernel *k)
 {
     nc_kernel_impl(k, "RtlRaiseException", RtlRaiseException);
     nc_kernel_impl(k, "RtlUnwind", RtlUnwind);
+    nc_kernel_impl(k, "ExRaiseException", ExRaiseException);
+    nc_kernel_impl(k, "ExRaiseStatus", ExRaiseStatus);
+    nc_kernel_impl(k, "RtlRaiseStatus", RtlRaiseStatus);
 }

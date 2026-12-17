@@ -378,6 +378,7 @@ void nc_mm_register(NcKernel *k);
 void nc_mm_note_image(uint32_t base, uint32_t size);
 void nc_ex_register(NcKernel *k);
 void nc_rtl_register(NcKernel *k);
+void nc_rtl_more_register(NcKernel *k);
 /* Room for len bytes of guest code in the kernel area (stubs), or 0. */
 uint32_t nc_kernel_code_alloc(NcKernel *k, uint32_t len);
 
@@ -579,6 +580,7 @@ void nc_dpc_return(NcKernel *k);
 
 /* io.c: files, devices and the object namespace. */
 void nc_io_register(NcKernel *k);
+void nc_port_register(NcKernel *k);
 /* xc.c: crypto exports. */
 void nc_xc_register(NcKernel *k);
 /* Where the hard disk's partitions live on the host (PartitionN under it). */

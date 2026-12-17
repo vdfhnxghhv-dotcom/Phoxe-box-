@@ -60,6 +60,8 @@ add_library(hakux_native STATIC
   kernel/paging.c
   kernel/ex.c
   kernel/rtl.c
+  kernel/rtl_more.c
+  kernel/port.c
   kernel/seh.c
   kernel/fixups.c
   kernel/x86mmio.c

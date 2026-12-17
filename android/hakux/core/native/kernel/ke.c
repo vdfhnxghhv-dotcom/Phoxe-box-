@@ -671,6 +671,63 @@ static uint64_t NtCreateEvent(NcKernel *k, NcFrame *f, const uint32_t *a)
     return status;
 }
 
+/* NtQueryEvent(EventHandle, EventInformation): EVENT_BASIC_INFORMATION
+ * { EventType, EventState }. */
+static uint64_t NtQueryEvent(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    enum NcObType type;
+    const uint32_t ev = nc_ob_lookup(k, a[0], &type);
+    if (!ev || type != NC_OB_EVENT) {
+        return NC_STATUS_INVALID_HANDLE;
+    }
+    if (a[1]) {
+        nc_vm_wr32(k->vm, a[1], *(uint16_t *)nc_vm_host(k->vm, ev));
+        nc_vm_wr32(k->vm, a[1] + 4, (uint32_t)signal_state(k, ev));
+    }
+    return NC_STATUS_SUCCESS;
+}
+
+/* NtQueryMutant(MutantHandle, MutantInformation): MUTANT_BASIC_INFORMATION
+ * { CurrentCount, OwnedByCaller, AbandonedState }. */
+static uint64_t NtQueryMutant(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    enum NcObType type;
+    const uint32_t m = nc_ob_lookup(k, a[0], &type);
+    if (!m || type != NC_OB_MUTANT) {
+        return NC_STATUS_INVALID_HANDLE;
+    }
+    if (a[1]) {
+        nc_vm_wr32(k->vm, a[1], (uint32_t)signal_state(k, m));
+        *(uint8_t *)nc_vm_host(k->vm, a[1] + 4) =
+            (uint8_t)(k->current && nc_vm_rd32(k->vm, m + MUTANT_OWNER) == k->current->ethread);
+        *(uint8_t *)nc_vm_host(k->vm, a[1] + 5) = 0;
+    }
+    return NC_STATUS_SUCCESS;
+}
+
+/* NtQuerySemaphore(SemaphoreHandle, SemaphoreInformation): SEMAPHORE_BASIC_INFORMATION
+ * { CurrentCount, MaximumCount }. */
+static uint64_t NtQuerySemaphore(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    enum NcObType type;
+    const uint32_t s = nc_ob_lookup(k, a[0], &type);
+    if (!s || type != NC_OB_SEMAPHORE) {
+        return NC_STATUS_INVALID_HANDLE;
+    }
+    if (a[1]) {
+        nc_vm_wr32(k->vm, a[1], (uint32_t)signal_state(k, s));
+        nc_vm_wr32(k->vm, a[1] + 4, nc_vm_rd32(k->vm, s + SEMAPHORE_LIMIT));
+    }
+    return NC_STATUS_SUCCESS;
+}
+
+/* KeSetEventBoostPriority(Event, Thread) -> previous state. The event is set;
+ * this scheduler has no priority boost for the waiter. */
+static uint64_t KeSetEventBoostPriority(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    return set_event(k, a[0]);
+}
+
 /* NtSetEvent(EventHandle, PreviousState) */
 static uint64_t NtSetEvent(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
@@ -1022,6 +1079,22 @@ static uint64_t RtlLeaveCriticalSection(NcKernel *k, NcFrame *f, const uint32_t 
     return 0;
 }
 
+/* RtlEnterCriticalSectionAndRegion(CriticalSection) / RtlLeaveCriticalSectionAndRegion:
+ * the section plus the critical region the kernel APCs can't be delivered into.
+ * APCs are delivered only in alertable waits here, so the region is the no-op
+ * STUBS.md accepts; the section's enter/leave is the real work. */
+static uint64_t RtlEnterCriticalSectionAndRegion(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    RtlEnterCriticalSection(k, f, a);
+    return 0;
+}
+
+static uint64_t RtlLeaveCriticalSectionAndRegion(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    RtlLeaveCriticalSection(k, f, a);
+    return 0;
+}
+
 /* RtlTryEnterCriticalSection(CriticalSection) -> BOOLEAN */
 static uint64_t RtlTryEnterCriticalSection(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
@@ -1185,6 +1258,18 @@ static uint64_t KfLowerIrql(NcKernel *k, NcFrame *f, const uint32_t *a)
     return 0;
 }
 
+/* KiUnlockDispatcherDatabase(OldIrql): restore the IRQL saved by
+ * KiLockDispatcherDatabase, then let queued DPCs run. The dispatcher database
+ * itself is the guest's: nothing host-side holds it. */
+static uint64_t KiUnlockDispatcherDatabase(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    *irql(k) = (uint8_t)a[0];
+    if (*irql(k) < 2 && nc_dpc_pending()) {
+        k->resched = true;
+    }
+    return 0;
+}
+
 /* KeRaiseIrqlToDpcLevel() -> old */
 static uint64_t KeRaiseIrqlToDpcLevel(NcKernel *k, NcFrame *f, const uint32_t *a)
 {
@@ -1257,6 +1342,266 @@ static uint64_t InterlockedCompareExchange(NcKernel *k, NcFrame *f, const uint32
         nc_vm_wr32(k->vm, a[0], a[1]);
     }
     return old;
+}
+
+/* 64-bit interlocked and the list helpers the kernel exposes in guest
+ * memory (nxdk, CC0). The guest has one CPU and the kernel runs it, so a
+ * load/store pair is atomic with respect to the guest; the reader thread
+ * never touches these structures. Values are copied through the RAM view to
+ * stay correct on an unaligned guest address. */
+static uint64_t rd64(NcKernel *k, uint32_t va)
+{
+    uint64_t v;
+    memcpy(&v, nc_vm_host(k->vm, va), sizeof(v));
+    return v;
+}
+
+static void wr64(NcKernel *k, uint32_t va, uint64_t v)
+{
+    memcpy(nc_vm_host(k->vm, va), &v, sizeof(v));
+}
+
+/* ExInterlockedAddLargeInteger(Addend, Increment, Lock) -> the old value */
+static uint64_t ExInterlockedAddLargeInteger(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint64_t old = rd64(k, a[0]);
+    wr64(k, a[0], old + ((uint64_t)a[2] << 32 | a[1]));
+    return old;
+}
+
+/* ExInterlockedAddLargeStatistic(Addend, Increment): void */
+static uint64_t ExInterlockedAddLargeStatistic(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    wr64(k, a[0], rd64(k, a[0]) + a[1]);
+    return 0;
+}
+
+/* ExInterlockedCompareExchange64(Destination, Exchange, Comparand) -> old.
+ * FASTCALL: Destination is ECX, Exchange.LowPart EDX, Exchange.HighPart the
+ * first stack word, then the two halves of Comparand (12 stack bytes). */
+static uint64_t ExInterlockedCompareExchange64(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint64_t old = rd64(k, a[0]);
+    const uint64_t exchange = (uint64_t)a[2] << 32 | a[1];
+    const uint64_t cmp = (uint64_t)a[4] << 32 | a[3];
+    if (old == cmp) {
+        wr64(k, a[0], exchange);
+    }
+    return old;
+}
+
+/* LIST_ENTRY: Flink +0, Blink +4. The insert routines return the entry that
+ * was first/last before the insertion (NULL for an empty list). */
+static uint64_t ExfInterlockedInsertHeadList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0], entry = a[1];
+    const uint32_t first = nc_vm_rd32(k->vm, head);
+    nc_vm_wr32(k->vm, entry, first);
+    nc_vm_wr32(k->vm, entry + 4, head);
+    nc_vm_wr32(k->vm, first + 4, entry);
+    nc_vm_wr32(k->vm, head, entry);
+    return first == head ? 0 : first;
+}
+
+static uint64_t ExfInterlockedInsertTailList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0], entry = a[1];
+    const uint32_t last = nc_vm_rd32(k->vm, head + 4);
+    nc_vm_wr32(k->vm, entry, head);
+    nc_vm_wr32(k->vm, entry + 4, last);
+    nc_vm_wr32(k->vm, last + 4, entry);
+    nc_vm_wr32(k->vm, head + 4, entry);
+    return last == head ? 0 : last;
+}
+
+static uint64_t ExfInterlockedRemoveHeadList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0];
+    const uint32_t first = nc_vm_rd32(k->vm, head);
+    if (!first || first == head) {
+        return 0;
+    }
+    const uint32_t next = nc_vm_rd32(k->vm, first);
+    nc_vm_wr32(k->vm, head, next);
+    nc_vm_wr32(k->vm, next + 4, head);
+    nc_vm_wr32(k->vm, first, 0);
+    nc_vm_wr32(k->vm, first + 4, 0);
+    return first;
+}
+
+/* ---------------------------------------------------- device queues */
+
+/* KDEVICE_QUEUE: Type 0x00, Size 0x02, Busy 0x04, DeviceListHead 0x08
+ * (Flink 0x08, Blink 0x0C). KDEVICE_QUEUE_ENTRY: DeviceListEntry 0x00,
+ * SortKey 0x08, Inserted 0x0C. One guest CPU, so the list edits need no
+ * host lock. */
+#define KDEV_QUEUE_BUSY    0x04
+#define KDEV_QUEUE_LIST    0x08
+#define KDEV_ENTRY_KEY     0x08
+#define KDEV_ENTRY_INSERT  0x0C
+
+static void list_link_before(NcKernel *k, uint32_t head, uint32_t at, uint32_t entry)
+{
+    const uint32_t prev = nc_vm_rd32(k->vm, at + 4);
+    nc_vm_wr32(k->vm, entry, at);
+    nc_vm_wr32(k->vm, entry + 4, prev);
+    nc_vm_wr32(k->vm, prev, entry);
+    nc_vm_wr32(k->vm, at + 4, entry);
+}
+
+static void list_unlink(NcKernel *k, uint32_t entry)
+{
+    const uint32_t next = nc_vm_rd32(k->vm, entry);
+    const uint32_t prev = nc_vm_rd32(k->vm, entry + 4);
+    if (next && prev) {
+        nc_vm_wr32(k->vm, prev, next);
+        nc_vm_wr32(k->vm, next + 4, prev);
+    }
+    nc_vm_wr32(k->vm, entry, entry);
+    nc_vm_wr32(k->vm, entry + 4, entry);
+}
+
+/* KeInitializeDeviceQueue(DeviceQueue) */
+static uint64_t KeInitializeDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    nc_vm_wr32(k->vm, a[0], 0x14);           /* DeviceQueueObject */
+    nc_vm_wr32(k->vm, a[0] + 2, 0x10);       /* sizeof(KDEVICE_QUEUE) */
+    *(uint8_t *)nc_vm_host(k->vm, a[0] + KDEV_QUEUE_BUSY) = 0;
+    nc_vm_wr32(k->vm, a[0] + KDEV_QUEUE_LIST, a[0] + KDEV_QUEUE_LIST);
+    nc_vm_wr32(k->vm, a[0] + KDEV_QUEUE_LIST + 4, a[0] + KDEV_QUEUE_LIST);
+    return 0;
+}
+
+/* KeInsertDeviceQueue(DeviceQueue, Entry) -> TRUE if queued behind a busy one */
+static uint64_t KeInsertDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t q = a[0], e = a[1];
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 0;
+    if (!*(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY)) {
+        *(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY) = 1;
+        return 0;
+    }
+    list_link_before(k, q + KDEV_QUEUE_LIST, q + KDEV_QUEUE_LIST, e);
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 1;
+    return 1;
+}
+
+/* KeInsertByKeyDeviceQueue(DeviceQueue, Entry, SortKey): ordered by key */
+static uint64_t KeInsertByKeyDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t q = a[0], e = a[1], key = a[2];
+    nc_vm_wr32(k->vm, e + KDEV_ENTRY_KEY, key);
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 0;
+    if (!*(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY)) {
+        *(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY) = 1;
+        return 0;
+    }
+    uint32_t at = nc_vm_rd32(k->vm, q + KDEV_QUEUE_LIST);
+    while (at != q + KDEV_QUEUE_LIST && nc_vm_rd32(k->vm, at + KDEV_ENTRY_KEY) <= key) {
+        at = nc_vm_rd32(k->vm, at);
+    }
+    list_link_before(k, q + KDEV_QUEUE_LIST, at, e);
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 1;
+    return 1;
+}
+
+/* KeRemoveDeviceQueue(DeviceQueue) -> the first entry, or NULL */
+static uint64_t KeRemoveDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t q = a[0], head = q + KDEV_QUEUE_LIST;
+    const uint32_t e = nc_vm_rd32(k->vm, head);
+    if (e == head) {
+        *(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY) = 0;
+        return 0;
+    }
+    list_unlink(k, e);
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 0;
+    return e;
+}
+
+/* KeRemoveByKeyDeviceQueue(DeviceQueue, SortKey) -> the first entry with a key
+ * no less than SortKey, or the first one if all keys are less (ReactOS). */
+static uint64_t KeRemoveByKeyDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t q = a[0], head = q + KDEV_QUEUE_LIST;
+    const uint32_t key = a[1];
+    uint32_t e = nc_vm_rd32(k->vm, head);
+    if (e == head) {
+        *(uint8_t *)nc_vm_host(k->vm, q + KDEV_QUEUE_BUSY) = 0;
+        return 0;
+    }
+    while (e != head && nc_vm_rd32(k->vm, e + KDEV_ENTRY_KEY) < key) {
+        e = nc_vm_rd32(k->vm, e);
+    }
+    if (e == head) {
+        e = nc_vm_rd32(k->vm, head);        /* all keys less: the first entry */
+    }
+    list_unlink(k, e);
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 0;
+    return e;
+}
+
+/* KeRemoveEntryDeviceQueue(DeviceQueue, Entry) -> whether it was queued */
+static uint64_t KeRemoveEntryDeviceQueue(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t e = a[1];
+    if (!*(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT)) {
+        return 0;
+    }
+    *(uint8_t *)nc_vm_host(k->vm, e + KDEV_ENTRY_INSERT) = 0;
+    list_unlink(k, e);
+    return 1;
+}
+
+/* SLIST_HEADER on x86: Next +0, Depth +4, Sequence +6. Titles initialize
+ * one with RtlZeroMemory (the SList exports don't include an initializer). */
+static uint64_t InterlockedPushEntrySList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0], entry = a[1];
+    if (!head || !entry) {
+        return 0;
+    }
+    const uint32_t first = nc_vm_rd32(k->vm, head);
+    nc_vm_wr32(k->vm, entry, first);
+    nc_vm_wr32(k->vm, head, entry);
+    uint16_t *h = nc_vm_host(k->vm, head);
+    h[2]++; /* Depth */
+    h[3]++; /* Sequence */
+    return first;
+}
+
+static uint64_t InterlockedPopEntrySList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0];
+    if (!head) {
+        return 0;
+    }
+    const uint32_t first = nc_vm_rd32(k->vm, head);
+    if (!first) {
+        return 0;
+    }
+    nc_vm_wr32(k->vm, head, nc_vm_rd32(k->vm, first));
+    nc_vm_wr32(k->vm, first, 0);
+    uint16_t *h = nc_vm_host(k->vm, head);
+    if (h[2]) {
+        h[2]--;
+    }
+    h[3]++;
+    return first;
+}
+
+static uint64_t InterlockedFlushSList(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t head = a[0];
+    if (!head) {
+        return 0;
+    }
+    const uint32_t first = nc_vm_rd32(k->vm, head);
+    nc_vm_wr32(k->vm, head, 0);
+    uint16_t *h = nc_vm_host(k->vm, head);
+    h[2] = 0;
+    h[3]++;
+    return first;
 }
 
 /* ---------------------------------------------------------------- time */
@@ -1400,6 +1745,10 @@ void nc_ke_register(NcKernel *k)
     nc_kernel_impl(k, "NtSetEvent", NtSetEvent);
     nc_kernel_impl(k, "NtClearEvent", NtClearEvent);
     nc_kernel_impl(k, "NtPulseEvent", NtPulseEvent);
+    nc_kernel_impl(k, "NtQueryEvent", NtQueryEvent);
+    nc_kernel_impl(k, "NtQueryMutant", NtQueryMutant);
+    nc_kernel_impl(k, "NtQuerySemaphore", NtQuerySemaphore);
+    nc_kernel_impl(k, "KeSetEventBoostPriority", KeSetEventBoostPriority);
 
     nc_kernel_impl(k, "KeInitializeSemaphore", KeInitializeSemaphore);
     nc_kernel_impl(k, "KeReleaseSemaphore", KeReleaseSemaphore);
@@ -1427,11 +1776,14 @@ void nc_ke_register(NcKernel *k)
     nc_kernel_impl(k, "ExReleaseReadWriteLock", ExReleaseReadWriteLock);
     nc_kernel_impl(k, "RtlLeaveCriticalSection", RtlLeaveCriticalSection);
     nc_kernel_impl(k, "RtlTryEnterCriticalSection", RtlTryEnterCriticalSection);
+    nc_kernel_impl(k, "RtlEnterCriticalSectionAndRegion", RtlEnterCriticalSectionAndRegion);
+    nc_kernel_impl(k, "RtlLeaveCriticalSectionAndRegion", RtlLeaveCriticalSectionAndRegion);
     nc_kernel_impl(k, "KeEnterCriticalRegion", KeCriticalRegion);
     nc_kernel_impl(k, "KeLeaveCriticalRegion", KeCriticalRegion);
 
     nc_kernel_impl(k, "KfRaiseIrql", KfRaiseIrql);
     nc_kernel_impl(k, "KfLowerIrql", KfLowerIrql);
+    nc_kernel_impl(k, "KiUnlockDispatcherDatabase", KiUnlockDispatcherDatabase);
     nc_kernel_impl(k, "KeRaiseIrqlToDpcLevel", KeRaiseIrqlToDpcLevel);
     nc_kernel_impl(k, "KeRaiseIrqlToSynchLevel", KeRaiseIrqlToSynchLevel);
     nc_kernel_impl(k, "KeGetCurrentIrql", KeGetCurrentIrql);
@@ -1441,6 +1793,15 @@ void nc_ke_register(NcKernel *k)
     nc_kernel_impl(k, "InterlockedExchange", InterlockedExchange);
     nc_kernel_impl(k, "InterlockedExchangeAdd", InterlockedExchangeAdd);
     nc_kernel_impl(k, "InterlockedCompareExchange", InterlockedCompareExchange);
+    nc_kernel_impl(k, "ExInterlockedAddLargeInteger", ExInterlockedAddLargeInteger);
+    nc_kernel_impl(k, "ExInterlockedAddLargeStatistic", ExInterlockedAddLargeStatistic);
+    nc_kernel_impl(k, "ExInterlockedCompareExchange64", ExInterlockedCompareExchange64);
+    nc_kernel_impl(k, "ExfInterlockedInsertHeadList", ExfInterlockedInsertHeadList);
+    nc_kernel_impl(k, "ExfInterlockedInsertTailList", ExfInterlockedInsertTailList);
+    nc_kernel_impl(k, "ExfInterlockedRemoveHeadList", ExfInterlockedRemoveHeadList);
+    nc_kernel_impl(k, "InterlockedPushEntrySList", InterlockedPushEntrySList);
+    nc_kernel_impl(k, "InterlockedPopEntrySList", InterlockedPopEntrySList);
+    nc_kernel_impl(k, "InterlockedFlushSList", InterlockedFlushSList);
 
     nc_kernel_impl(k, "KeQuerySystemTime", KeQuerySystemTime);
     nc_kernel_impl(k, "NtSetSystemTime", NtSetSystemTime);
@@ -1453,4 +1814,11 @@ void nc_ke_register(NcKernel *k)
     nc_kernel_impl(k, "KeSetPriorityThread", KeSetPriorityThread);
     nc_kernel_impl(k, "KeSetDisableBoostThread", KeNoBoost);
     nc_kernel_impl(k, "KeBoostPriorityThread", KeNoBoost);
+
+    nc_kernel_impl(k, "KeInitializeDeviceQueue", KeInitializeDeviceQueue);
+    nc_kernel_impl(k, "KeInsertDeviceQueue", KeInsertDeviceQueue);
+    nc_kernel_impl(k, "KeInsertByKeyDeviceQueue", KeInsertByKeyDeviceQueue);
+    nc_kernel_impl(k, "KeRemoveDeviceQueue", KeRemoveDeviceQueue);
+    nc_kernel_impl(k, "KeRemoveByKeyDeviceQueue", KeRemoveByKeyDeviceQueue);
+    nc_kernel_impl(k, "KeRemoveEntryDeviceQueue", KeRemoveEntryDeviceQueue);
 }

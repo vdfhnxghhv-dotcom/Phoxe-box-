@@ -135,6 +135,16 @@ bool nc_ob_close(NcKernel *k, uint32_t handle)
 #define NAME_MAX_LEN 128u
 
 /* The name of OBJECT_ATTRIBUTES attrs (its ObjectName, an OBJECT_STRING), or false. */
+static enum NcObType type_from_va(NcKernel *k, uint32_t va)
+{
+    for (unsigned t = 0; t < NC_OB_TYPES; t++) {
+        if (k->type_va[t] == va) {
+            return (enum NcObType)t;
+        }
+    }
+    return NC_OB_TYPES;
+}
+
 static bool attrs_name(NcKernel *k, uint32_t attrs, char *out, uint32_t *len)
 {
     const uint32_t str = attrs ? nc_vm_rd32(k->vm, attrs + 4) : 0;
@@ -199,6 +209,138 @@ uint32_t nc_ob_create_named(NcKernel *k, enum NcObType type, uint32_t body_size,
     return obj;
 }
 
+/* Names an object built by ObCreateObject before ObInsertObject. */
+static void name_object(NcKernel *k, uint32_t object, uint32_t attrs)
+{
+    char name[NAME_MAX_LEN + 1];
+    uint32_t len;
+    if (!attrs_name(k, attrs, name, &len) || find_named(k, name, len)) {
+        return;
+    }
+    const uint32_t r = nc_pool_alloc(k, 12 + len);
+    if (!r) {
+        return;
+    }
+    nc_vm_wr32(k->vm, r, nc_vm_rd32(k->vm, NAMES_HEAD));
+    nc_vm_wr32(k->vm, r + 4, object);
+    nc_vm_wr32(k->vm, r + 8, len);
+    memcpy(nc_vm_host(k->vm, r + 12), name, len);
+    nc_vm_wr32(k->vm, NAMES_HEAD, r);
+}
+
+/* ObMakeTemporaryObject(Object): unlink its name; the object still lives by
+ * its handles and references. */
+static void unname_object(NcKernel *k, uint32_t object)
+{
+    uint32_t prev = 0;
+    for (uint32_t r = nc_vm_rd32(k->vm, NAMES_HEAD); r; prev = r, r = nc_vm_rd32(k->vm, r)) {
+        if (nc_vm_rd32(k->vm, r + 4) != object) {
+            continue;
+        }
+        const uint32_t next = nc_vm_rd32(k->vm, r);
+        if (prev) {
+            nc_vm_wr32(k->vm, prev, next);
+        } else {
+            nc_vm_wr32(k->vm, NAMES_HEAD, next);
+        }
+        return;
+    }
+}
+
+/* NtCreateDirectoryObject(DirectoryHandle, ObjectAttributes) */
+static uint64_t NtCreateDirectoryObject(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    uint32_t status;
+    const uint32_t dir = nc_ob_create_named(k, NC_OB_DIRECTORY, 0x10, a[1], &status);
+    if (!dir) {
+        return status ? status : NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    memset(nc_vm_host(k->vm, dir), 0, 0x10);
+    const uint32_t h = nc_ob_handle(k, dir, NC_OB_DIRECTORY);
+    if (!h) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    nc_vm_wr32(k->vm, a[0], h);
+    return status;
+}
+
+/* ObCreateObject(ObjectType, ObjectAttributes, ObjectBodySize, Object) */
+static uint64_t ObCreateObject(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const enum NcObType type = type_from_va(k, a[0]);
+    if (type == NC_OB_TYPES) {
+        return NC_STATUS_INVALID_PARAMETER;
+    }
+    const uint32_t obj = nc_ob_create(k, type, a[2]);
+    if (!obj) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    name_object(k, obj, a[1]);
+    nc_vm_wr32(k->vm, a[3], obj);
+    return NC_STATUS_SUCCESS;
+}
+
+/* ObInsertObject(Object, ObjectAttributes, ObjectPointerBias, Handle) */
+static uint64_t ObInsertObject(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const enum NcObType type = type_of(k, a[0]);
+    if (type == NC_OB_TYPES) {
+        return NC_STATUS_INVALID_PARAMETER;
+    }
+    name_object(k, a[0], a[1]);
+    const uint32_t h = nc_ob_handle(k, a[0], type);
+    if (!h) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    nc_vm_wr32(k->vm, a[3], h);
+    return NC_STATUS_SUCCESS;
+}
+
+/* ObOpenObjectByPointer(Object, ObjectType, Handle) */
+static uint64_t ObOpenObjectByPointer(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const enum NcObType type = type_of(k, a[0]);
+    if (type == NC_OB_TYPES || (a[1] && k->type_va[type] != a[1])) {
+        return NC_STATUS_OBJECT_TYPE_MISMATCH;
+    }
+    const uint32_t h = nc_ob_handle(k, a[0], type);
+    if (!h) {
+        return NC_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    nc_vm_wr32(k->vm, a[2], h);
+    return NC_STATUS_SUCCESS;
+}
+
+/* ObReferenceObjectByPointer(Object, ObjectType) */
+static uint64_t ObReferenceObjectByPointer(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    const uint32_t hdr = a[0] ? a[0] - OB_HEADER : 0;
+    if (!hdr || (a[1] && nc_vm_rd32(k->vm, hdr + 8) != a[1])) {
+        return a[0] ? NC_STATUS_OBJECT_TYPE_MISMATCH : NC_STATUS_INVALID_PARAMETER;
+    }
+    nc_vm_wr32(k->vm, hdr, nc_vm_rd32(k->vm, hdr) + 1);
+    return NC_STATUS_SUCCESS;
+}
+
+/* ObfReferenceObject(Object): FASTCALL reference, no return. */
+static uint64_t ObfReferenceObject(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0]) {
+        const uint32_t hdr = a[0] - OB_HEADER;
+        nc_vm_wr32(k->vm, hdr, nc_vm_rd32(k->vm, hdr) + 1);
+    }
+    return 0;
+}
+
+/* ObMakeTemporaryObject(Object) */
+static uint64_t ObMakeTemporaryObject(NcKernel *k, NcFrame *f, const uint32_t *a)
+{
+    if (a[0]) {
+        unname_object(k, a[0]);
+    }
+    return 0;
+}
+
 /* NtClose(Handle): a file or symbolic link goes with its last handle and
  * reference (release). */
 static uint64_t NtClose(NcKernel *k, NcFrame *f, const uint32_t *a)
@@ -230,4 +372,11 @@ void nc_ob_register(NcKernel *k)
 {
     nc_kernel_impl(k, "NtClose", NtClose);
     nc_kernel_impl(k, "NtDuplicateObject", NtDuplicateObject);
+    nc_kernel_impl(k, "NtCreateDirectoryObject", NtCreateDirectoryObject);
+    nc_kernel_impl(k, "ObCreateObject", ObCreateObject);
+    nc_kernel_impl(k, "ObInsertObject", ObInsertObject);
+    nc_kernel_impl(k, "ObOpenObjectByPointer", ObOpenObjectByPointer);
+    nc_kernel_impl(k, "ObReferenceObjectByPointer", ObReferenceObjectByPointer);
+    nc_kernel_impl(k, "ObfReferenceObject", ObfReferenceObject);
+    nc_kernel_impl(k, "ObMakeTemporaryObject", ObMakeTemporaryObject);
 }

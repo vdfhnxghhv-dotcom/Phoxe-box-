@@ -311,6 +311,33 @@ static void install_fast_paths(NcKernel *k, uint8_t *km)
         0x5E,                                     /* pop esi                    */
         0xC2, 0x0C, 0x00,                         /* ret 12                     */
     };
+    /* RtlTryEnterCriticalSection is called in tight loops (titles' memory
+     * allocators). Running it as guest code avoids a kernel entry: a cmpxchg
+     * claims a free section, a recursive take only bumps its counts, and
+     * anything else returns FALSE. The current thread is fs:[0x28]; the
+     * counts are LockCount +0x10, RecursionCount +0x14, OwningThread +0x18
+     * (the first 0x10 bytes are the section's wait event). */
+    static const uint8_t try_cs[] = {
+        0x8B, 0x54, 0x24, 0x04,                   /* mov edx, [esp+4]           */
+        0xB8, 0xFF, 0xFF, 0xFF, 0xFF,             /* mov eax, -1                */
+        0x31, 0xC9,                               /* xor ecx, ecx               */
+        0xF0, 0x0F, 0xB1, 0x4A, 0x10,             /* lock cmpxchg [edx+10],ecx  */
+        0x74, 0x19,                               /* je claimed                 */
+        0x64, 0xA1, 0x28, 0x00, 0x00, 0x00,       /* mov eax, fs:[0x28]         */
+        0x3B, 0x42, 0x18,                         /* cmp eax, [edx+0x18]        */
+        0x75, 0x26,                               /* jne busy                   */
+        0xFF, 0x42, 0x10,                         /* inc dword [edx+0x10]       */
+        0xFF, 0x42, 0x14,                         /* inc dword [edx+0x14]       */
+        0xB8, 0x01, 0x00, 0x00, 0x00,             /* mov eax, 1                 */
+        0xC2, 0x04, 0x00,                         /* ret 4                      */
+        0x64, 0xA1, 0x28, 0x00, 0x00, 0x00,       /* claimed: mov eax,fs:[0x28] */
+        0x89, 0x42, 0x18,                         /* mov [edx+0x18], eax        */
+        0xC7, 0x42, 0x14, 0x01, 0x00, 0x00, 0x00, /* mov dword [edx+0x14], 1    */
+        0xB8, 0x01, 0x00, 0x00, 0x00,             /* mov eax, 1                 */
+        0xC2, 0x04, 0x00,                         /* ret 4                      */
+        0x31, 0xC0,                               /* busy: xor eax, eax         */
+        0xC2, 0x04, 0x00,                         /* ret 4                      */
+    };
     static const uint8_t cmp_mem[] = {
         0x56,                                     /* push esi                   */
         0x57,                                     /* push edi                   */
@@ -347,6 +374,7 @@ static void install_fast_paths(NcKernel *k, uint8_t *km)
                 {"InterlockedExchange", xchg32, sizeof(xchg32)},
                 {"InterlockedExchangeAdd", xadd32, sizeof(xadd32)},
                 {"InterlockedCompareExchange", cmpxchg32, sizeof(cmpxchg32)},
+                {"RtlTryEnterCriticalSection", try_cs, sizeof(try_cs)},
                 {"RtlZeroMemory", zero_mem, sizeof(zero_mem)},
                 {"RtlFillMemory", fill_mem, sizeof(fill_mem)},
                 {"RtlFillMemoryUlong", fill_ulong, sizeof(fill_ulong)},
@@ -524,11 +552,13 @@ bool nc_kernel_init(NcKernel *k, NcVm *vm)
     nc_mm_register(k);
     nc_ex_register(k);
     nc_rtl_register(k);
+    nc_rtl_more_register(k);
     nc_seh_register(k);
     nc_timer_register(k);
     nc_intr_register(k);
     nc_apc_register(k);
     nc_io_register(k);
+    nc_port_register(k);
     nc_xc_register(k);
 
     /* Data exports read at boot. */
