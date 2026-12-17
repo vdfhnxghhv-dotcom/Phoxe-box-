@@ -2289,7 +2289,9 @@ Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
             }
             if (!x1_validate_vulkan_driver_init(
                     reinterpret_cast<PFN_vkGetInstanceProcAddr>(gipa), driver_name)) {
-                dlclose(handle);
+                /* Leave the driver namespace loaded: a driver that failed
+                 * instance creation may still have global state, and the
+                 * process continues on the system loader. */
                 goto done;
             }
             g_custom_vulkan_library = handle;
