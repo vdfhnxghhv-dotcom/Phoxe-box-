@@ -467,7 +467,9 @@ static bool driver_is_mesa(const char *dir)
  * debug.hakux.kgslprio: another priority (1..15), 0 for the driver's own. */
 static int kgsl_priority(const char *dir)
 {
-    if (!driver_is_mesa(dir)) {
+    /* Adreno/KGSL only: Mali kbase uses different ioctls and its PanVK/
+     * MaliSX2 driver must not be given the KGSL draw-context priority hook. */
+    if (access("/dev/kgsl-3d0", F_OK) != 0 || !driver_is_mesa(dir)) {
         return -1;
     }
     char v[PROP_VALUE_MAX] = "";
@@ -810,7 +812,8 @@ EXPORT int SDL_main(int argc, char *argv[])
             nc_kernel_set_time_zone(atoi(argv[i] + 3));
         }
         /* vkdriver=<driver dir>|<library>|<hook library dir>: the custom
-         * Vulkan driver chosen in the settings (Turnip), via adrenotools. */
+         * Vulkan driver chosen in the settings (Turnip on Adreno, MaliSX2/
+         * PanVK on experimental Mali kbase), via adrenotools. */
         if (!strncmp(argv[i], "vkdriver=", 9)) {
 #ifdef NC_ADRENOTOOLS
             /* Turnip's debug flags for A/B runs (debug.hakux.tu_debug, e.g.
@@ -830,15 +833,24 @@ EXPORT int SDL_main(int argc, char *argv[])
                 *hooks++ = 0;
                 const int prio = kgsl_priority(spec);
                 adrenotools_set_kgsl_context_priority(prio);
+                (void)dlerror();
                 void *h = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM |
                                                      (prio > 0 ? ADRENOTOOLS_DRIVER_KGSL_CONTEXT_PRIORITY : 0),
                                                      NULL, hooks, spec, lib, NULL, NULL);
+                const char *open_err = h ? NULL : dlerror();
                 void *gipa = h ? dlsym(h, "vkGetInstanceProcAddr") : NULL;
                 if (gipa) {
                     nc_hle_set_vk_loader(nc_vk_layers(gipa));
+                } else if (h) {
+                    const char *sym_err = dlerror();
+                    nc_log("hakuX-app", "Vulkan driver %s has no vkGetInstanceProcAddr: %s; falling back to system driver",
+                           lib, sym_err ? sym_err : "unknown error");
+                    dlclose(h);
                 }
-                nc_log("hakuX-app", "Vulkan driver %s from %s: %s", lib, spec,
-                       gipa ? "loaded" : "failed, the system driver it is");
+                nc_log("hakuX-app", "Vulkan driver %s from %s: %s%s%s%s", lib, spec,
+                       gipa ? "loaded" : "failed, the system driver it is",
+                       (!gipa && open_err) ? " (" : "", (!gipa && open_err) ? open_err : "",
+                       (!gipa && open_err) ? ")" : "");
                 if (gipa && prio > 0) {
                     g_kgsl_prio = prio;
                     nc_log("hakuX-app", "its kgsl draw contexts at priority %d (ringbuffer %d of 0-3)", prio,

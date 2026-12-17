@@ -79,7 +79,8 @@ extern "C" bool nv2a_android_copy_readback(uint8_t **buffer, size_t *buffer_size
 #include <volk.h>
 
 static void* g_custom_vulkan_library = nullptr;
-/* True only when a user-installed GPU driver ZIP was loaded (e.g. Turnip). */
+/* True only when a user-installed GPU driver ZIP was loaded (Turnip on
+ * Adreno, MaliSX2/PanVK on experimental Mali kbase). */
 static bool g_vulkan_custom_driver_zip_loaded = false;
 
 extern "C" PFN_vkGetInstanceProcAddr xemu_android_get_vk_proc_addr(void)
@@ -2121,13 +2122,128 @@ Java_com_shadow_x1nexus_MainActivity_nativeExitEmulation(JNIEnv *, jobject)
 }
 
 #ifdef CONFIG_VULKAN
+static bool x1_safe_driver_library_name(const char *name)
+{
+    if (!name || !name[0]) return false;
+    const size_t n = strlen(name);
+    if (n < 4 || n > 128 || name[0] == '.' || strcmp(name + n - 3, ".so") != 0)
+        return false;
+    for (const char *p = name; *p; ++p) {
+        const char c = *p;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' || c == '+'))
+            return false;
+    }
+    return true;
+}
+
+static bool x1_validate_vulkan_driver_init(PFN_vkGetInstanceProcAddr gipa, const char *driver_name)
+{
+    if (!gipa) return false;
+    auto create = reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
+    if (!create) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: %s exposes no vkCreateInstance", driver_name);
+        return false;
+    }
+    VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    app.pApplicationName = "X1nexus driver check";
+    app.applicationVersion = 1;
+    app.pEngineName = "X1nexus";
+    app.engineVersion = 1;
+    app.apiVersion = VK_API_VERSION_1_0;
+    VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    info.pApplicationInfo = &app;
+    VkInstance instance = VK_NULL_HANDLE;
+    const VkResult result = create(&info, nullptr, &instance);
+    if (result != VK_SUCCESS) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: %s vkCreateInstance failed (%d); using system default",
+                            driver_name, (int)result);
+        return false;
+    }
+    auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(gipa(instance, "vkDestroyInstance"));
+    if (destroy) destroy(instance, nullptr);
+    __android_log_print(ANDROID_LOG_INFO, "xemu-android",
+                        "GPU driver: %s created a test Vulkan instance", driver_name);
+    return true;
+}
+
+static bool x1_hook_libraries_ok(const char *hook_dir)
+{
+    if (!hook_dir || !hook_dir[0]) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: hook library directory is empty");
+        return false;
+    }
+    std::string base(hook_dir);
+    if (base.back() != '/') base += '/';
+    const char *libs[] = {"libmain_hook.so", "libhook_impl.so"};
+    for (const char *lib : libs) {
+        const std::string path = base + lib;
+        if (access(path.c_str(), R_OK) != 0) {
+            __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                                "GPU driver: missing hook library %s (%s)", lib, strerror(errno));
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool x1_custom_driver_file_ok(const char *driver_dir, const char *driver_name)
+{
+    if (!driver_dir || !driver_dir[0]) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: custom driver directory is empty");
+        return false;
+    }
+    if (!x1_safe_driver_library_name(driver_name)) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: unsafe or non-.so library name: %s",
+                            driver_name ? driver_name : "(null)");
+        return false;
+    }
+    std::string dir(driver_dir);
+    if (dir.back() != '/') dir += '/';
+    const std::string path = dir + driver_name;
+    struct stat st{};
+    if (stat(path.c_str(), &st) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: library %s is missing (%s)",
+                            path.c_str(), strerror(errno));
+        return false;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: library %s is not a regular file", path.c_str());
+        return false;
+    }
+    unsigned char h[20]{};
+    FILE *fp = fopen(path.c_str(), "rb");
+    const size_t n = fp ? fread(h, 1, sizeof(h), fp) : 0;
+    if (fp) fclose(fp);
+    if (n != sizeof(h) || h[0] != 0x7f || h[1] != 'E' || h[2] != 'L' || h[3] != 'F' ||
+        h[4] != 2 || h[5] != 1 || h[18] != 0xB7 || h[19] != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                            "GPU driver: %s is not an arm64-v8a ELF library", path.c_str());
+        return false;
+    }
+    return true;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadow_x1nexus_GpuDriverHelper_nativeSupportsCustomDriverLoading(JNIEnv *, jclass)
 {
-    return access("/dev/kgsl-3d0", F_OK) == 0 ? JNI_TRUE : JNI_FALSE;
+    const bool supported =
+        access("/dev/kgsl-3d0", F_OK) == 0 ||
+        access("/dev/mali0", F_OK) == 0 ||
+        access("/dev/mali", F_OK) == 0 ||
+        access("/sys/module/mali_kbase", F_OK) == 0 ||
+        access("/sys/class/misc/mali0", F_OK) == 0;
+    return supported ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
     JNIEnv *env, jclass,
     jstring hookLibDir, jstring customDriverDir,
@@ -2138,12 +2254,19 @@ Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
     const char *driver_name = customDriverName ? env->GetStringUTFChars(customDriverName, nullptr) : nullptr;
 
     void *handle = nullptr;
+    jboolean result = JNI_FALSE;
     g_vulkan_custom_driver_zip_loaded = false;
+    g_custom_vulkan_library = nullptr;
 
     if (driver_name && driver_name[0] != '\0') {
+        if (!x1_custom_driver_file_ok(driver_dir, driver_name) ||
+            !x1_hook_libraries_ok(hook_dir)) {
+            goto done;
+        }
         __android_log_print(ANDROID_LOG_INFO, "xemu-android",
                             "Loading custom Vulkan driver: %s from %s",
-                            driver_name, driver_dir ? driver_dir : "(null)");
+                            driver_name, driver_dir);
+        (void)dlerror();
         handle = adrenotools_open_libvulkan(
             RTLD_NOW,
             ADRENOTOOLS_DRIVER_CUSTOM,
@@ -2155,23 +2278,39 @@ Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
             nullptr);
 
         if (handle) {
+            void *gipa = dlsym(handle, "vkGetInstanceProcAddr");
+            if (!gipa) {
+                const char *err = dlerror();
+                __android_log_print(ANDROID_LOG_ERROR, "xemu-android",
+                                    "Custom Vulkan driver %s has no vkGetInstanceProcAddr: %s",
+                                    driver_name, err ? err : "unknown error");
+                dlclose(handle);
+                goto done;
+            }
+            if (!x1_validate_vulkan_driver_init(
+                    reinterpret_cast<PFN_vkGetInstanceProcAddr>(gipa), driver_name)) {
+                dlclose(handle);
+                goto done;
+            }
             g_custom_vulkan_library = handle;
             g_vulkan_custom_driver_zip_loaded = true;
+            result = JNI_TRUE;
             __android_log_print(ANDROID_LOG_INFO, "xemu-android",
                                 "Custom Vulkan driver loaded successfully via adrenotools");
         } else {
+            const char *err = dlerror();
             __android_log_print(ANDROID_LOG_WARN, "xemu-android",
-                                "adrenotools failed to load custom driver, will fall back to system default");
+                                "adrenotools failed to load custom driver %s: %s; using system default",
+                                driver_name, err ? err : "unknown error (see hook_impl log)");
         }
     } else {
         /*
-         * No Turnip/custom ZIP: still dlopen libvulkan through adrenotools with
-         * featureFlags=0 (stock driver). That matches the volk dispatch path used
-         * when a custom .so is loaded and applies adrenotools hooks from
-         * nativeLibraryDir — avoiding OEM-specific quirks from mixing linker-
-         * resolved Vulkan symbols with this code path.
+         * No custom ZIP: on Adreno keep the existing hooked system load. On
+         * Mali the Kotlin layer leaves this path untouched (standard loader)
+         * unless a user-installed driver is explicitly selected.
          */
-        if (hook_dir && hook_dir[0] != '\0') {
+        if (hook_dir && hook_dir[0] != '\0' && x1_hook_libraries_ok(hook_dir)) {
+            (void)dlerror();
             handle = adrenotools_open_libvulkan(
                 RTLD_NOW,
                 0,
@@ -2184,16 +2323,21 @@ Java_com_shadow_x1nexus_GpuDriverHelper_nativeInitializeDriver(
         }
         if (handle) {
             g_custom_vulkan_library = handle;
+            result = JNI_TRUE;
             __android_log_print(ANDROID_LOG_INFO, "xemu-android",
                                 "System Vulkan driver opened via adrenotools (hooked dispatch)");
         } else {
+            const char *err = dlerror();
             __android_log_print(ANDROID_LOG_INFO, "xemu-android",
-                                "Vulkan: default linkage (adrenotools system open not used)");
+                                "Vulkan: standard default loader (adrenotools system open unused: %s)",
+                                err ? err : "not available");
         }
     }
 
+done:
     if (driver_name) env->ReleaseStringUTFChars(customDriverName, driver_name);
     if (driver_dir) env->ReleaseStringUTFChars(customDriverDir, driver_dir);
     if (hook_dir) env->ReleaseStringUTFChars(hookLibDir, hook_dir);
+    return result;
 }
 #endif

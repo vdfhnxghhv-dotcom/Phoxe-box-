@@ -239,7 +239,7 @@ if(NOT libchdr_POPULATED)
 endif()
 
 if(XEMU_ENABLE_VULKAN)
-  # --- adrenotools (custom GPU driver loading on Adreno) ---
+  # --- adrenotools (custom Vulkan driver loading; Adreno and experimental Mali kbase) ---
   FetchContent_Declare(
     adrenotools
     GIT_REPOSITORY "https://github.com/bylaws/libadrenotools"

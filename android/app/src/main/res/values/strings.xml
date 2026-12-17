@@ -137,10 +137,11 @@
   <string name="xemu_files_required">This game runs in xemu, which needs the MCPX boot ROM, flash ROM and hard disk.</string>
   <string name="frontend_launch_unresolved">Could not access that game from the frontend intent. Pick the same folder in X1nexus first, or use a content URI.</string>
   <string name="settings_gpu_driver_title">GPU Driver</string>
-  <string name="settings_gpu_driver_desc">Use a custom Vulkan driver for better performance or compatibility on Adreno devices.</string>
+  <string name="settings_gpu_driver_desc">Use a custom Vulkan driver for experimental testing on Adreno or Mali devices. System default remains the safe fallback.</string>
   <string name="settings_gpu_driver_system">Active driver: System default</string>
   <string name="settings_gpu_driver_active">Active driver: %1$s</string>
   <string name="settings_gpu_driver_not_supported">Custom GPU driver loading is not supported on this device.</string>
+  <string name="settings_gpu_driver_mali_experimental">Experimental Mali custom Vulkan testing. If the driver fails to load, X1nexus automatically falls back to the system default driver.</string>
   <string name="settings_gpu_driver_install">Install Driver from ZIP</string>
   <string name="settings_gpu_driver_select">Select Driver</string>
   <string name="settings_gpu_driver_select_title">Select a GPU Driver</string>
@@ -149,7 +150,7 @@
   <string name="settings_gpu_driver_reset_message">Revert to the system default GPU driver? The change takes effect on next launch.</string>
   <string name="settings_gpu_driver_reset_done">GPU driver reset to system default. Restart the app to apply.</string>
   <string name="settings_gpu_driver_installed">Driver installed successfully. Restart the app to apply.</string>
-  <string name="settings_gpu_driver_install_failed">Failed to install driver. The ZIP may be invalid or incompatible.</string>
+  <string name="settings_gpu_driver_install_failed">Failed to install driver. The ZIP must contain a valid meta.json and an arm64-v8a Vulkan .so library.</string>
   <string name="settings_gpu_driver_none_available">No driver ZIPs found. Use \"Install Driver from ZIP\" to add one first.</string>
   <string name="settings_gpu_driver_option_system">System Driver</string>
   <string name="settings_gpu_driver_option_custom">Custom Driver</string>

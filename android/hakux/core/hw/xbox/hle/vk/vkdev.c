@@ -340,10 +340,12 @@ int hle_vk_init(void)
     if (v->dev) {
         return 0;
     }
+    bool custom_loader = false;
     if (volkGetInstanceVersion() == 0) {
         PFN_vkGetInstanceProcAddr gipa = (PFN_vkGetInstanceProcAddr)hle_host_vk_loader();
         if (gipa) {
             volkInitializeCustom(gipa);
+            custom_loader = true;
         } else if (volkInitialize() != VK_SUCCESS) {
             hle_log("hakuX-hle-back", "vk: volkInitialize failed");
             return -1;
@@ -372,8 +374,18 @@ int hle_vk_init(void)
         .pApplicationInfo = &app,
         .enabledExtensionCount = nix, .ppEnabledExtensionNames = iexts,
     };
-    if (vkCreateInstance(&ici, NULL, &v->inst) != VK_SUCCESS) {
-        hle_log("hakuX-hle-back", "vk: vkCreateInstance failed");
+    VkResult ir = vkCreateInstance(&ici, NULL, &v->inst);
+    if (ir != VK_SUCCESS && custom_loader) {
+        hle_log("hakuX-hle-back",
+                "vk: custom driver vkCreateInstance failed (%d), retrying the system driver", (int)ir);
+        v->inst = VK_NULL_HANDLE;
+        if (volkInitialize() == VK_SUCCESS) {
+            ir = vkCreateInstance(&ici, NULL, &v->inst);
+            custom_loader = false;
+        }
+    }
+    if (ir != VK_SUCCESS) {
+        hle_log("hakuX-hle-back", "vk: vkCreateInstance failed (%d)", (int)ir);
         return -1;
     }
     volkLoadInstanceOnly(v->inst);

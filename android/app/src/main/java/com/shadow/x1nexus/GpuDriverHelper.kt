@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -30,12 +31,99 @@ object GpuDriverHelper {
     File(driverStorageDir).mkdirs()
   }
 
-  fun supportsCustomDriverLoading(): Boolean {
-    return File("/dev/kgsl-3d0").exists()
+  private fun pathExists(path: String): Boolean =
+    runCatching { File(path).exists() }.getOrDefault(false)
+
+  fun isAdrenoDevice(): Boolean = pathExists("/dev/kgsl-3d0")
+
+  fun isMaliDevice(): Boolean =
+    !isAdrenoDevice() &&
+      (pathExists("/dev/mali0") ||
+        pathExists("/dev/mali") ||
+        pathExists("/sys/module/mali_kbase") ||
+        pathExists("/sys/class/misc/mali0"))
+
+  /**
+   * Adrenotools' namespace loader is not KGSL-only: the custom driver path
+   * only needs the Vulkan hook libraries. Adreno keeps its existing KGSL
+   * features; Mali kbase is enabled as an experimental target. The Android
+   * Vulkan loader itself is still the untouched fallback when no custom
+   * driver is selected.
+   */
+  fun supportsCustomDriverLoading(): Boolean = isAdrenoDevice() || isMaliDevice()
+
+  fun initializeDriver(customDriverName: String? = null): Boolean {
+    val custom = customDriverName?.trim()?.takeIf { it.isNotEmpty() }
+    if (custom == null && !isAdrenoDevice()) {
+      Log.i(TAG, "GPU driver: system default Vulkan loader (no custom driver selected)")
+      return true
+    }
+    val loaded = nativeInitializeDriver(hookLibDir, driverInstallDir, custom)
+    if (!loaded) {
+      Log.w(TAG, "GPU driver: ${custom ?: "system hooked loader"} failed; system default remains active")
+    }
+    return loaded
   }
 
-  fun initializeDriver(customDriverName: String? = null) {
-    nativeInitializeDriver(hookLibDir, driverInstallDir, customDriverName)
+  private fun isSafeLibraryName(name: String): Boolean {
+    if (name.length !in 4..128 || !name.endsWith(".so") || name.startsWith(".")) return false
+    return name.matches(Regex("[A-Za-z0-9._+-]+"))
+  }
+
+  /** The loaded .so must be a 64-bit little-endian AArch64 ELF. */
+  private fun isArm64Elf(file: File): Boolean {
+    if (!file.isFile) return false
+    val h = ByteArray(20)
+    try {
+      FileInputStream(file).use { input ->
+        if (input.read(h) != h.size) return false
+      }
+    } catch (e: IOException) {
+      Log.e(TAG, "Failed to read driver library ${file.name}", e)
+      return false
+    }
+    return h[0] == 0x7f.toByte() &&
+      h[1] == 'E'.code.toByte() &&
+      h[2] == 'L'.code.toByte() &&
+      h[3] == 'F'.code.toByte() &&
+      h[4] == 2.toByte() &&          // ELFCLASS64
+      h[5] == 1.toByte() &&          // ELFDATA2LSB
+      h[18] == 0xB7.toByte() && h[19] == 0.toByte() // EM_AARCH64
+  }
+
+  private fun findInstalledLibrary(): String? {
+    val metaFile = File(driverInstallDir, META_JSON)
+    if (!metaFile.isFile) {
+      Log.e(TAG, "Installed driver has no meta.json")
+      return null
+    }
+    val json = try {
+      JSONObject(metaFile.readText())
+    } catch (e: Exception) {
+      Log.e(TAG, "Installed driver meta.json is invalid", e)
+      return null
+    }
+    val declared = json.optionalString("libraryName")
+    if (declared != null) {
+      if (!isSafeLibraryName(declared)) {
+        Log.e(TAG, "Driver libraryName is not a safe .so basename: $declared")
+        return null
+      }
+      if (!File(driverInstallDir, declared).isFile) {
+        Log.e(TAG, "Driver ZIP does not contain libraryName=$declared")
+        return null
+      }
+      return declared
+    }
+    val onlySo = File(driverInstallDir).listFiles()
+      ?.filter { it.isFile && !it.name.startsWith(".") && isSafeLibraryName(it.name) }
+      ?: emptyList()
+    if (onlySo.size == 1) {
+      Log.i(TAG, "meta.json has no libraryName; using the only .so: ${onlySo[0].name}")
+      return onlySo[0].name
+    }
+    Log.e(TAG, "meta.json has no libraryName and the install has ${onlySo.size} .so files")
+    return null
   }
 
   fun installDriverFromUri(context: Context, uri: Uri): Boolean {
@@ -56,7 +144,7 @@ object GpuDriverHelper {
 
     val metadata = readMetadata(tmpFile)
     if (metadata == null) {
-      Log.e(TAG, "Invalid driver ZIP: no meta.json found")
+      Log.e(TAG, "Invalid driver ZIP: missing or invalid meta.json")
       tmpFile.delete()
       return false
     }
@@ -89,6 +177,15 @@ object GpuDriverHelper {
   }
 
   fun installDriver(driverZip: File): Boolean {
+    val metadata = readMetadata(driverZip)
+    if (metadata == null) {
+      Log.e(TAG, "Cannot install driver: missing or invalid meta.json in ${driverZip.name}")
+      return false
+    }
+    if (metadata.minApi > Build.VERSION.SDK_INT) {
+      Log.e(TAG, "Driver ${driverZip.name} requires API ${metadata.minApi}, device is ${Build.VERSION.SDK_INT}")
+      return false
+    }
     val installDir = File(driverInstallDir)
     installDir.deleteRecursively()
     if (!installDir.mkdirs() && !installDir.isDirectory) {
@@ -127,6 +224,13 @@ object GpuDriverHelper {
       return false
     }
 
+    val library = findInstalledLibrary()
+    if (library == null || !isArm64Elf(File(installDir, library))) {
+      Log.e(TAG, "Driver ZIP failed validation: no usable arm64-v8a Vulkan .so")
+      installDir.deleteRecursively()
+      return false
+    }
+    Log.i(TAG, "Installed GPU driver library: $library")
     return true
   }
 
@@ -147,14 +251,12 @@ object GpuDriverHelper {
   }
 
   fun getInstalledDriverLibrary(): String? {
-    val metaFile = File(driverInstallDir, META_JSON)
-    if (!metaFile.exists()) return null
-    return try {
-      val json = JSONObject(metaFile.readText())
-      json.optionalString("libraryName")
-    } catch (e: Exception) {
-      null
+    val name = findInstalledLibrary() ?: return null
+    if (!isArm64Elf(File(driverInstallDir, name))) {
+      Log.e(TAG, "Installed driver $name is not an arm64-v8a ELF")
+      return null
     }
+    return name
   }
 
   fun getAvailableDrivers(): List<DriverMetadata> {
@@ -206,7 +308,7 @@ object GpuDriverHelper {
     hookLibDir: String?,
     customDriverDir: String?,
     customDriverName: String?
-  )
+  ): Boolean
 
   data class DriverMetadata(
     val name: String? = null,

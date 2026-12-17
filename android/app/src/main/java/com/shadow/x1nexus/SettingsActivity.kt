@@ -578,10 +578,14 @@ class SettingsActivity : AppCompatActivity() {
     GpuDriverHelper.init(this)
     val supportsCustomDriver = GpuDriverHelper.supportsCustomDriverLoading()
     if (!supportsCustomDriver) {
+      gpuNotSupportedText.setText(R.string.settings_gpu_driver_not_supported)
       gpuNotSupportedText.visibility = View.VISIBLE
       btnInstallDriver.isEnabled = false
       btnSelectDriver.isEnabled = false
       btnResetDriver.isEnabled = false
+    } else if (GpuDriverHelper.isMaliDevice()) {
+      gpuNotSupportedText.setText(R.string.settings_gpu_driver_mali_experimental)
+      gpuNotSupportedText.visibility = View.VISIBLE
     }
     refreshDriverStatus()
 

@@ -137,9 +137,11 @@ class MainActivity : SDLActivity(), InputManager.InputDeviceListener {
         val driverLib = GpuDriverHelper.getInstalledDriverLibrary()
         if (driverLib != null) {
           android.util.Log.i(TAG, "GPU driver: loading custom driver=$driverLib")
-          GpuDriverHelper.initializeDriver(driverLib)
+          if (!GpuDriverHelper.initializeDriver(driverLib)) {
+            android.util.Log.w(TAG, "GPU driver: custom driver failed, falling back to system default")
+          }
         } else {
-          android.util.Log.i(TAG, "GPU driver: no custom driver installed, initializing system driver via adrenotools")
+          android.util.Log.i(TAG, "GPU driver: no custom driver installed, using system default")
           GpuDriverHelper.initializeDriver()
         }
       }
@@ -152,10 +154,17 @@ class MainActivity : SDLActivity(), InputManager.InputDeviceListener {
         val zipFile = java.io.File(GpuDriverHelper.driverStorageDir, override)
         if (zipFile.exists() && GpuDriverHelper.installDriver(zipFile)) {
           val libName = GpuDriverHelper.getInstalledDriverLibrary()
-          android.util.Log.i(TAG, "GPU driver: per-game override → $override (lib=$libName)")
-          GpuDriverHelper.initializeDriver(libName)
+          if (libName != null) {
+            android.util.Log.i(TAG, "GPU driver: per-game override → $override (lib=$libName)")
+            if (!GpuDriverHelper.initializeDriver(libName)) {
+              android.util.Log.w(TAG, "GPU driver: per-game custom driver failed, falling back to system default")
+            }
+          } else {
+            android.util.Log.w(TAG, "GPU driver: per-game $override has no usable library, falling back to system default")
+            GpuDriverHelper.initializeDriver()
+          }
         } else {
-          android.util.Log.w(TAG, "GPU driver: per-game $override not found or install failed, falling back to system")
+          android.util.Log.w(TAG, "GPU driver: per-game $override not found or install failed, falling back to system default")
           GpuDriverHelper.initializeDriver()
         }
       }

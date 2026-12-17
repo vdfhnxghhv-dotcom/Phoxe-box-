@@ -324,9 +324,10 @@ class HakuxCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
   }
 
   /**
-   * The custom Vulkan driver (Turnip...) the core loads through adrenotools,
-   * chosen as libxemu's is: the game's override ("system" or a driver ZIP),
-   * else the installed one. Null: the system driver.
+   * The custom Vulkan driver the core loads through adrenotools (Turnip on
+   * Adreno, experimental MaliSX2/PanVK on Mali kbase), chosen as libxemu's
+   * is: the game's override ("system" or a driver ZIP), else the installed
+   * one. Null: the untouched system driver.
    */
   private fun vkDriverArg(): String? {
     GpuDriverHelper.init(this)
@@ -340,7 +341,11 @@ class HakuxCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
         return null
       }
     }
-    val lib = GpuDriverHelper.getInstalledDriverLibrary() ?: return null
+    val lib = GpuDriverHelper.getInstalledDriverLibrary()
+    if (lib == null) {
+      Log.w(TAG, "GPU driver: installed driver has no usable library, using the system driver")
+      return null
+    }
     return "vkdriver=${GpuDriverHelper.driverInstallDir}|$lib|${GpuDriverHelper.hookLibDir}"
   }
 

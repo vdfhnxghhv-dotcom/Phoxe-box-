@@ -26,7 +26,7 @@ Choose the core in Settings. You can also set a different core for each game.
 - Internal resolution scale up to 6x
 - Widescreen and aspect ratio options
 - Vulkan and OpenGL ES renderers
-- Custom GPU drivers such as Turnip, on supported Adreno devices
+- Custom Vulkan GPU drivers such as Turnip on supported Adreno devices, plus experimental MaliSX2/PanVK testing on Mali kbase (System default remains the fallback)
 - Cheats and mods (hakuX core), plus 960+ built-in Xbox scene trainers and the Xbox Magic Patches collection (657 widescreen/720p/60 fps patches), both from xbased
 
 ### Controls
