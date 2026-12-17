@@ -9,6 +9,11 @@ local.properties
 app/build/
 app/.cxx/
 
+# Release signing material (never commit)
+key.properties
+*.jks
+*.keystore
+
 # OS
 .DS_Store
 Thumbs.db

@@ -115,8 +115,8 @@ android {
     minSdk = 29
     targetSdk = 37
 
-    versionCode = 36
-    versionName = "1.3.5"
+    versionCode = 37
+    versionName = "1.4.0"
 
     ndk {
       abiFilters += listOf("arm64-v8a")
@@ -165,8 +165,14 @@ android {
           arguments += listOf("-DXEMU_ENABLE_LTO=ON")
         }
       }
-      isMinifyEnabled = true
-      isShrinkResources = true
+      // Keep R8/resource shrinking off for the first official APK: the native
+      // JNI bridges (SDL, xemu, hakuX) are invoked by exact names from C/C++.
+      // The rules in proguard-rules.pro are kept for a later, device-tested
+      // minified release; minification must not be enabled untested here.
+      isMinifyEnabled = false
+      isShrinkResources = false
+      isDebuggable = false
+      isJniDebuggable = false
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
         "proguard-rules.pro"

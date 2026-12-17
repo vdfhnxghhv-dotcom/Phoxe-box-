@@ -6,7 +6,17 @@ on:
     branches:
       - master
 
-# Keep Android build config explicit for CI (SDK/NDK/CMake/Rust) and produce a debug APK.
+# Keep Android build config explicit for CI (SDK/NDK/CMake/Rust) and produce
+# both the debug APK and the signed, installable release APK.
+#
+# The release job signs with the repository secrets when all four are set:
+#   RELEASE_KEYSTORE_BASE64  base64 of the release .jks/.keystore
+#   RELEASE_STORE_PASSWORD
+#   RELEASE_KEY_ALIAS
+#   RELEASE_KEY_PASSWORD
+# Without them it generates an ephemeral release key so the artifact is still
+# installable, but a later run signed with a different key cannot update it in
+# place (Android requires the same signing key for an in-place update).
 
 jobs:
   build-android-debug:
@@ -136,4 +146,172 @@ jobs:
         with:
           name: x1-nexus-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  build-android-release:
+    name: Build Android Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        # Note: this repo has large QEMU ROM submodules (e.g. roms/edk2, roms/u-boot),
+        # but Android/hakuX builds here do not reference them; avoid recursive checkout.
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          set -o pipefail
+
+          sdkmanager --install "platform-tools" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
+
+          install_platform_pkg() {
+            local pkg="$1"
+            if sdkmanager --install "$pkg"; then
+              return 0
+            fi
+            echo "Warning: failed to install $pkg"
+            return 1
+          }
+
+          PLATFORM_INSTALLED=0
+          if install_platform_pkg "platforms;android-37"; then
+            PLATFORM_INSTALLED=1
+          else
+            PLATFORM_CANDIDATE="$(sdkmanager --list 2>/dev/null | tr -d '\r' | awk -F'|' '/^[[:space:]]*platforms;android-37([[:space:]]|$|\.)/{gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}' || true)"
+            if [ -n "${PLATFORM_CANDIDATE:-}" ] && [ "$PLATFORM_CANDIDATE" != "platforms;android-37" ]; then
+              if install_platform_pkg "$PLATFORM_CANDIDATE"; then
+                PLATFORM_INSTALLED=1
+              fi
+            fi
+          fi
+
+          if [ "$PLATFORM_INSTALLED" -ne 1 ]; then
+            echo "Warning: no installable platforms;android-37 package found via sdkmanager."
+            echo "Continuing; AGP/Gradle may download the required platform if available."
+          fi
+
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          set -o pipefail
+
+          NDK_DIR="${ANDROID_SDK_ROOT}/ndk/30.0.16248370"
+          if [ ! -d "$NDK_DIR" ]; then
+            NDK_DIR="$(ls -1d "${ANDROID_SDK_ROOT}"/ndk/30.* 2>/dev/null | head -n1 || true)"
+          fi
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "Android NDK 30.0.16248370 was not found under ${ANDROID_SDK_ROOT}/ndk" >&2
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+          echo "Installed SDK packages:"
+          sdkmanager --list_installed || true
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            meson \
+            ninja-build \
+            pkg-config \
+            python3 \
+            python3-pip \
+            python3-mako \
+            git \
+            gettext \
+            ca-certificates
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Prepare release signing
+        working-directory: android
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && [ -n "${RELEASE_STORE_PASSWORD:-}" ] && \
+             [ -n "${RELEASE_KEY_ALIAS:-}" ] && [ -n "${RELEASE_KEY_PASSWORD:-}" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > release.keystore
+            STORE_PASSWORD="$RELEASE_STORE_PASSWORD"
+            KEY_ALIAS="$RELEASE_KEY_ALIAS"
+            KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+            echo "Signing with the repository release keystore secret."
+          else
+            STORE_PASSWORD="$(openssl rand -hex 16)"
+            KEY_ALIAS="x1nexus"
+            KEY_PASSWORD="$STORE_PASSWORD"
+            keytool -genkeypair \
+              -keystore release.keystore \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storetype PKCS12 \
+              -dname "CN=X1nexus Release, OU=Android, O=X1nexus, L=Unknown, ST=Unknown, C=US"
+            echo "::warning::No release keystore secrets; generated an ephemeral key. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD to keep future release updates installable in place."
+          fi
+
+          {
+            echo "storeFile=$PWD/release.keystore"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > key.properties
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify release APK package, version and signature
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n1)"
+          test -n "$APK"
+          echo "Release APK: $APK"
+          ls -l "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/37.0.0/aapt" dump badging "$APK" | grep -E '^(package|application-label|application:)'
+          "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x1-nexus-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error

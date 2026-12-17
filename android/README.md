@@ -29,6 +29,41 @@ From this directory:
 ./gradlew assembleDebug
 ```
 
+## Release APK and signing
+
+The official release package is `com.shadow.x1nexus` (the debug build keeps
+the `.dev` suffix). Build it locally with an installed release keystore:
+
+```
+./gradlew assembleRelease
+```
+
+`app/build.gradle.kts` reads `android/key.properties`:
+
+```
+storeFile=/absolute/path/to/x1nexus-release.keystore
+storePassword=...
+keyAlias=x1nexus
+keyPassword=...
+```
+
+Do not commit `key.properties`, `*.jks` or `*.keystore`; they are ignored.
+The GitHub Actions release job (`x1-nexus-release-apk`) uses these repository
+secrets when all four are present:
+
+- `RELEASE_KEYSTORE_BASE64` — the keystore file encoded with `base64 -w0`
+- `RELEASE_STORE_PASSWORD`
+- `RELEASE_KEY_ALIAS`
+- `RELEASE_KEY_PASSWORD`
+
+If the secrets are absent, CI generates an ephemeral signing key so the APK
+still installs, but a later run cannot update the same installation in place.
+Add the four secrets to keep official release updates signed consistently.
+
+The release build keeps R8/resource shrinking disabled for now: the SDL, xemu
+and hakuX JNI bridges are called by exact native names, and a minified release
+must be device-tested first.
+
 The Android ARM64 coroutine backend has an optional native regression test.
 After configuring a build with Gradle, use its CMake build ID below:
 
