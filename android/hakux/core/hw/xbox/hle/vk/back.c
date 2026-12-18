@@ -2565,12 +2565,12 @@ int hle_back_start(void)
     if (r) {
         return r;
     }
-    /* 96 MiB instead of 64: on Mali the render thread can spend over a second
+    /* 128 MiB instead of 64: on Mali the render thread can spend over a second
      * compiling pipelines, and while it is busy the decoder keeps uploading.
      * The arena filled and blocked the decoder ("upload arena full (GPU)",
      * up to ~1.5 s) behind an idle GPU. More headroom rides that out; host
      * memory only, and the Adreno path shares the same ring unchanged. */
-    if (hle_vk_guest_ram_init() || hle_vk_arena_init(96u << 20) || hle_vk_land_init(16u << 20) ||
+    if (hle_vk_guest_ram_init() || hle_vk_arena_init(128u << 20) || hle_vk_land_init(16u << 20) ||
         hle_fe_init() || hle_tl_init(on_complete) || hle_draw_init()) {
         hle_log("hakuX-hle-back", "back end init failed");
         return -3;

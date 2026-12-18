@@ -329,7 +329,10 @@ uint64_t nc_timer_poll(NcKernel *k, bool *fired)
         nc_vm_wr32(k->vm, timer + KT_SIGNAL, 1);
         const uint32_t dpc = nc_vm_rd32(k->vm, timer + KT_DPC);
         if (dpc) {
-            nc_dpc_queue(k, dpc, (uint32_t)systime, (uint32_t)(systime >> 32));
+            /* NT passes the timer's DueTime as SystemArgument1/2. */
+            const uint32_t due_lo = nc_vm_rd32(k->vm, timer + KT_DUE);
+            const uint32_t due_hi = nc_vm_rd32(k->vm, timer + KT_DUE + 4);
+            nc_dpc_queue(k, dpc, due_lo, due_hi);
         }
         NcThread *at = g_timers[i].apc ? nc_ps_thread_of(k, g_timers[i].apc_thread) : NULL;
         if (at) {
